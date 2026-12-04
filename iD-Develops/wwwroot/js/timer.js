@@ -50,15 +50,21 @@ async function handleTimerEnd() {
     }
 }
 
-function initializeTimer(elementId, endTime) {
+function initializeTimer(elementId, endTime, serverTime) {
     const timerElement = document.getElementById(elementId);
 
     if (!timerElement) {
         return;
     }
 
+    // Both timestamps come from the server; a device clock difference must not
+    // add or remove exam time. Count elapsed time with the monotonic clock.
+    const remainingAtResponse = endTime.getTime() - serverTime.getTime();
+    const navigation = performance.getEntriesByType("navigation")[0];
+    const responseStart = navigation?.responseStart ?? performance.now();
+
     async function updateTimer() {
-        const remainingTime = endTime.getTime() - Date.now();
+        const remainingTime = remainingAtResponse - (performance.now() - responseStart);
 
         if (remainingTime <= 0) {
             timerElement.textContent = "00:00:00";
@@ -84,12 +90,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!timerElement) return;
 
     const rawEnd = timerElement.getAttribute("data-duration");
-    if (!rawEnd) return;
+    const rawServerTime = timerElement.getAttribute("data-server-time");
+    if (!rawEnd || !rawServerTime) return;
 
     const parsedEnd = new Date(rawEnd);
-    if (Number.isNaN(parsedEnd.getTime())) {
+    const parsedServerTime = new Date(rawServerTime);
+    if (Number.isNaN(parsedEnd.getTime()) || Number.isNaN(parsedServerTime.getTime())) {
         return;
     }
 
-    initializeTimer("countdown", parsedEnd);
+    initializeTimer("countdown", parsedEnd, parsedServerTime);
 });
