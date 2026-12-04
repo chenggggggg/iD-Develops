@@ -40,7 +40,8 @@
 
                         @if (Model.Mode == PaginationMode.Exam && Model.ShowTimer)
                         {
-                            <div class="exam-header-value" id="countdown" data-duration="@deadlineUtc">
+                            <div class="exam-header-value" id="countdown" data-duration="@deadlineUtc"
+                                 data-server-time="@DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">
                                 --:--:--
                             </div>
                         }
