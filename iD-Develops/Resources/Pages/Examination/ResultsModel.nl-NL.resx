@@ -54,4 +54,7 @@
   <data name="HistoricalResultNote" xml:space="preserve"><value>Dit resultaat hoort bij de examenversie die je hebt gemaakt. Latere wijzigingen aan het examen veranderen dit overzicht niet.</value></data>
   <data name="QuestionImageAlt" xml:space="preserve"><value>Afbeelding bij deze vraag</value></data>
   <data name="QuestionAudioLabel" xml:space="preserve"><value>Audio bij de vraag</value></data>
+  <data name="CourseAdviceReady" xml:space="preserve"><value>Je zit zeker op {0}-niveau. Je kunt zonder problemen beginnen met de DIY-cursus {1}.</value></data>
+  <data name="CourseAdvicePractice" xml:space="preserve"><value>Je kunt beginnen met de DIY-cursus {1}, maar je moet wel alle oefeningen maken.</value></data>
+  <data name="CourseAdviceContact" xml:space="preserve"><value>Je zit onder {0}-niveau. Wil je toch de DIY-cursus {1} proberen? Neem dan eerst contact met ons op voor advies via</value></data>
 </root>

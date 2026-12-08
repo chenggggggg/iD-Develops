@@ -32,9 +32,9 @@ page, and using A2 throughout the A2 result advice.
 
 | Planning ID | Priority | Request | Estimated size | Status |
 | --- | --- | --- | --- | --- |
-| B45 | P0 - highest | Shared owner-supplied photo on the homepage and About page; retire replaced images | Small | Merged PR #83; staging pipeline running |
-| B46 | P0 - highest | Previous/Next exam navigation, position counter, and page-like question overview | Medium | Implementing on feature/exam-question-overview |
-| B47 | P0 - highest | Score-based A1/A2 course advice above the existing result guidance | Small-Medium | Authorized; queued after B46 staging |
+| B45 | P0 - highest | Shared owner-supplied photo on the homepage and About page; retire replaced images | Small | PR #83 merged; staging deployment and browser checks passed |
+| B46 | P0 - highest | Previous/Next exam navigation, position counter, and page-like question overview | Medium | PR #84 merged after passing CI; staging rollout tracked in GitHub Actions |
+| B47 | P0 - highest | Score-based A1/A2 course advice above the existing result guidance | Small-Medium | Implemented on feature/level-test-result-advice; verification and staging delivery tracked in its PR |
 
 ## High-priority implementation queue - 2026-11-25
 

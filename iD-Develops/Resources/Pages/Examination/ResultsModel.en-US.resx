@@ -54,4 +54,7 @@
   <data name="HistoricalResultNote" xml:space="preserve"><value>This result uses the exam version you completed. Later changes to the exam do not change this overview.</value></data>
   <data name="QuestionImageAlt" xml:space="preserve"><value>Image for this question</value></data>
   <data name="QuestionAudioLabel" xml:space="preserve"><value>Question audio</value></data>
+  <data name="CourseAdviceReady" xml:space="preserve"><value>You're definitely {0}. You can start the DIY-course {1} without any problems.</value></data>
+  <data name="CourseAdvicePractice" xml:space="preserve"><value>You're good to go with the {1} DIY-course, although you'll have to do all the exercises.</value></data>
+  <data name="CourseAdviceContact" xml:space="preserve"><value>You're below {0}. If you'd still like to try the {1} DIY-course, please contact us first for some advice at</value></data>
 </root>
