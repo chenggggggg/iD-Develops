@@ -45,8 +45,8 @@ public sealed class PublicAboutPageTests : DiagnosticPageTest
         var photo = hero.GetByRole(AriaRole.Img, new() { Name = Copy("HeroImageAlt"), Exact = true });
         await Expect(photo).ToHaveJSPropertyAsync("complete", true);
         Assert.True(await photo.EvaluateAsync<bool>("image => image.naturalWidth > 0 && image.currentSrc.endsWith('.webp')"));
-        await Expect(photo).ToHaveAttributeAsync("width", "880");
-        await Expect(photo).ToHaveAttributeAsync("height", "1021");
+        await Expect(photo).ToHaveAttributeAsync("width", "945");
+        await Expect(photo).ToHaveAttributeAsync("height", "945");
 
         var origins = Page.GetByTestId("about-origins");
         foreach (var key in new[] { "DominiqueHeading", "PatrickHeading" })

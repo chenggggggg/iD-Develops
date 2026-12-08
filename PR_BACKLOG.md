@@ -1,10 +1,11 @@
 # Planned PR backlog
 
-Updated: 2026-11-26
+Updated: 2026-12-08
 
 This is the combined planning backlog from the staging review and owner meeting.
-B01-B44 are planning IDs, not GitHub PR numbers. Current launch priorities are:
-P0 marketing-release blockers, P1 supporting work, P2 post-launch improvements.
+B01-B47 are planning IDs, not GitHub PR numbers. Priority levels are:
+P0 highest priority (release blockers and urgent owner requests), P1 supporting work,
+P2 post-launch improvements.
 This file does not authorize implementation, Git changes, or deployments.
 
 Workflow: keep only one active PR. Before each PR, summarize its ID/title, priority,
@@ -13,6 +14,26 @@ change set, publish it, and confirm that PR is merged before beginning the next 
 Preserve uncommitted work and confirm the working tree is clean before switching tasks.
 Follow AGENTS.md for Git-operation approvals. B01 was explicitly started on 2026-10-31
 on fix/payment-fulfillment-audit.
+
+## Highest-priority owner requests - 2026-12-08
+
+B45-B47 are all P0 / highest priority, explicitly requested by the user during
+grilling. Save them as the next implementation batch ahead of older pending work;
+their IDs do not establish different priorities within this batch. Keep the existing
+one-active-PR workflow when implementation is authorized.
+
+Implementation, dedicated branches, commit/push, PR publication, merging after passing
+checks, and staging delivery of all three requests were explicitly authorized on
+2026-12-08. Fix verification failures until the checks succeed. Complete and merge one
+PR and confirm its staging deployment before starting the next. Production promotion
+is separate. The user confirmed replacing the photo on both the homepage and About
+page, and using A2 throughout the A2 result advice.
+
+| Planning ID | Priority | Request | Estimated size | Status |
+| --- | --- | --- | --- | --- |
+| B45 | P0 - highest | Shared owner-supplied photo on the homepage and About page; retire replaced images | Small | Implementing on fix/shared-team-photo |
+| B46 | P0 - highest | Previous/Next exam navigation, position counter, and page-like question overview | Medium | Authorized; queued after B45 staging |
+| B47 | P0 - highest | Score-based A1/A2 course advice above the existing result guidance | Small-Medium | Authorized; queued after B46 staging |
 
 ## High-priority implementation queue - 2026-11-25
 
@@ -143,6 +164,9 @@ work without changing its size. Estimates may change after a focused investigati
 | B34 | Small-Medium | Fix actual touch, wheel, mouse-drag, and keyboard pagination; move mobile question images above related context while retaining desktop columns, answer state, and Submit. |
 | B35 | Small-Medium | Add missing product-create and product-navigation progress feedback, prevent repeated creation clicks, and cover delayed responses and retries. |
 | B37 | Medium-Large | Shared A1/A2 selection-page design plus public-test configuration/routing, exam-specific introductions and results, historical-link compatibility, and both-mode browser regressions. |
+| B45 | Small | Reuse the supplied WebP across homepage profiles and the About hero, adjust the square image presentation, retire replaced assets, and verify references and responsive layouts. |
+| B46 | Medium | Replace examination-mode number-bar navigation with sequential controls and an accessible overview while preserving saves, question state, timer expiry, submission, and editor behavior. |
+| B47 | Small-Medium | Add localized, level-specific result advice selected by raw score, preserve the existing grade/result layout, and cover thresholds and historical public results. |
 
 ## Completed work excluded from this backlog
 
@@ -1600,6 +1624,136 @@ remain intact. No new environment variables are required.
 - Reuse existing Portal tables, filters, feedback, and responsive design conventions.
   Verify role restrictions, product/form filtering and sorting, historical records,
   pagination, detail navigation, and desktop/mobile readability.
+
+## B45 - P0 - Shared owner photo on homepage and About page
+
+Status: implementation and verified Git/staging workflow authorized on 2026-12-08;
+implementing on `fix/shared-team-photo`.
+Priority: highest, alongside B46 and B47, ahead of older pending work.
+Estimated size: Small.
+
+- Use the owner-supplied `C:\Users\Calvi\Downloads\dominique-patrick.webp` for both
+  Dominique and Patrick in the homepage's bottom team/about section and for the About
+  page hero. The user explicitly confirmed both pages are in scope.
+- During implementation, move the supplied asset into the project images directory,
+  proposed destination `iD-Develops/wwwroot/images/about/dominique-patrick.webp`.
+  Reference one shared asset rather than storing identical copies per person.
+- The supplied WebP is 945 x 945 and approximately 36 KB, with a circular photo on a
+  square background. Show both people without the existing tall portrait crop, zoom,
+  or person-specific object positioning cutting them off. Set accurate intrinsic
+  dimensions and preserve responsive layout, localized descriptive alt text, profile
+  navigation, and appropriate homepage/About image loading behavior.
+- Replace all applicable `src` and `srcset` references before removing
+  `dominique-portrait-480.webp`, `dominique-portrait-880.webp`, `founders-480.webp`, and
+  `founders-880.webp` from `wwwroot/images/about`. The founders files currently also
+  serve the About hero, so that reference must migrate in the same PR.
+- Update the affected public-image regressions to expect the requested shared photo
+  and its actual dimensions. Verify both homepage profiles and the About page in
+  English/Dutch on desktop/mobile, successful decoding, no broken old references,
+  no horizontal overflow, and no image-induced layout shift.
+
+Inspected source: `Pages/Index.cshtml`, `Pages/About.cshtml`, and
+`tests/iD-Develops.E2ETests/PublicImageTests.cs`.
+
+## B46 - P0 - Sequential exam navigation with a question overview
+
+Status: implementation and verified Git/staging workflow authorized on 2026-12-08;
+queued after B45 is merged and deployed to staging.
+Priority: highest, alongside B45 and B47, ahead of older pending work.
+Estimated size: Medium.
+
+- In Examination mode, replace the persistent bar of all numbered question buttons
+  with Previous question, the current position/total (for example `1/60`), and Next
+  question. Derive position and neighboring questions from the actual ordered exam
+  metadata, not database IDs or an assumption that IDs are consecutive.
+- Keep the existing numbered question navigation and editor-specific actions in Edit
+  mode. Apply the new taking controls to both public level tests and authenticated
+  exam attempts through the shared examination components.
+- Add a small, visually secondary All questions button. It opens a page-like question
+  overview in the exam content area in place of the question details, rather than a
+  small dropdown or a permanently visible numbered footer. Show navigation to every
+  question, identify the current question, and provide Back to question. Do not expose
+  correct answers or feedback during an attempt.
+- Preserve the current answer when opening/closing the overview. Selecting a question
+  returns to that question and updates the counter, active state, and existing URL
+  behavior. Keep the timer visible/running and automatic expiry/submission functional
+  while the overview is open; retain access to normal exam submission and its existing
+  unanswered-question confirmation.
+- Disable Previous at the first question and Next at the last. Do not make Next
+  silently submit the last question. Handle a single question and an empty exam, and
+  prevent duplicate/out-of-order navigation requests from displaying a stale question.
+- Source finding to address in this PR: `window.loadQuestion` currently catches save
+  errors and continues, without checking an unsuccessful save result. Preserve entered
+  answers and show a recoverable error when a save or question load fails instead of
+  discarding the current content. Reuse the existing save/load flow and avoid parallel
+  answer-persistence implementations.
+- Provide keyboard-accessible controls and predictable focus when opening the overview,
+  returning, and selecting a question. Localize the controls in English/Dutch and
+  keep navigation/counter/submission usable at narrow mobile and landscape sizes.
+- Update the existing taking-navigation regressions for the new behavior without
+  dropping save/reload, keyboard/touch, mobile reachability, or submission coverage.
+  Cover first/middle/last question navigation, a long exam, overview jumps/back,
+  failed saves/loads, rapid navigation, and timer expiry from the overview. Retain
+  editor navigation/add/publish regressions. Run affected flows in Full/Marketing modes.
+
+Inspected source: `Pages/Shared/Examination/_Pagination.cshtml`,
+`Pages/Shared/Examination/PaginationModel.cs`, `wwwroot/js/exam-pagination.js`,
+`Pages/Portal/Examination/Index.cshtml`, `Pages/Portal/Examination/Level-Test.cshtml`,
+and `tests/iD-Develops.E2ETests/ExamTakingLayoutTests.cs`.
+
+## B47 - P0 - Score-based A1/A2 course advice on public results
+
+Status: implementation and verified Git/staging workflow authorized on 2026-12-08;
+queued after B46 is merged and deployed to staging.
+Priority: highest, alongside B45 and B46, ahead of older pending work.
+Estimated size: Small-Medium.
+
+- Add the requested course recommendation between the result's exam heading/version
+  information and the existing paragraph beginning "You can review your answers...".
+  Preserve that paragraph, the score/grade panel, answer review, and existing
+  exam-specific completion feedback.
+- Use raw awarded points, not the displayed percentage or a rounded percentage.
+  The supplied screenshot shows Test A1 with 59 / 60 points and 98%. Proposed exact
+  predicates are score >= 51, 45 <= score < 51, and score < 45, so fractional scores
+  have no gap and 45 belongs to the middle band. Do not change exam scoring.
+- Use the following owner-supplied English wording for A1:
+
+  | Raw points | Result advice |
+  | --- | --- |
+  | 51+ | You're definitely A1. You can start the DIY-course A1-A2 without any problems. |
+  | 45 to below 51 | You're good to go with the A1-A2 DIY-course, although you'll have to do all the exercises. |
+  | Below 45 | You're below A1. If you'd still like to try the A1-A2 DIY-course, please contact us first for some advice at info@id-develops.com |
+
+- For A2, the user explicitly confirmed using A2 throughout the advice, as well as
+  the A2-B1 course name:
+
+  | Raw points | Result advice |
+  | --- | --- |
+  | 51+ | You're definitely A2. You can start the DIY-course A2-B1 without any problems. |
+  | 45 to below 51 | You're good to go with the A2-B1 DIY-course, although you'll have to do all the exercises. |
+  | Below 45 | You're below A2. If you'd still like to try the A2-B1 DIY-course, please contact us first for some advice at info@id-develops.com |
+
+- Add corresponding Dutch resources using the project's existing localization
+  conventions. Make the advice email address a usable `mailto:` link. The requested
+  scope is result guidance, not a new checkout, course enrollment, or email-send action.
+- Select A1/A2 from the actual attempt's historical exam/version designation using
+  the existing public-test slugs, rather than parsing the editable title or using a
+  different currently published exam. Keep this guidance specific to the public A1/A2
+  results and preserve protected result-link access and existing historical data.
+- Existing grade bands resolve a short label for the grade panel. Do not replace
+  that label with the long recommendation; provide the separate advice in the
+  requested location. Reuse the result summary/localization flow; decide the smallest
+  appropriate implementation during the PR rather than assuming a schema migration.
+- Add boundary coverage for 44, 45, 50, 50.5, 51, and full score, for both levels;
+  verify English/Dutch wording, the email link, and placement above the existing
+  review guidance on desktop/mobile. Retain historical-result and invalid/missing
+  token protection tests, and verify relevant public results in Full/Marketing modes.
+
+Reference inspected: `C:\Users\Calvi\Downloads\WhatsApp Image 2026-12-04 at 19.00.03.jpeg`.
+Inspected source: `Pages/Examination/Results.cshtml`,
+`Pages/Examination/Results.cshtml.cs`, `Utilities/ExamResultGrade.cs`,
+`Utilities/PublicLevelTests.cs`, result localization resources, and
+`tests/iD-Develops.E2ETests/ExamResultPresentationTests.cs`.
 
 ## External references checked
 

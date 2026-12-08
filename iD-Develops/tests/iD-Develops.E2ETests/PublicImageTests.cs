@@ -9,7 +9,7 @@ public sealed class PublicImageTests : DiagnosticPageTest
     [InlineData("nl-nl", 390)]
     [InlineData("en-us", 1440)]
     [InlineData("nl-nl", 1440)]
-    public async Task HomeTeamUsesSmallResponsivePortraitsWithoutChangingProfileNavigation(string culture, int width)
+    public async Task HomeAndAboutUseSharedTeamPhotoWithoutCroppingOrChangingProfileNavigation(string culture, int width)
     {
         await Page.SetViewportSizeAsync(width, 1000);
         await Page.RouteAsync("https://consent.cookiebot.com/**", route => route.AbortAsync());
@@ -32,16 +32,27 @@ public sealed class PublicImageTests : DiagnosticPageTest
             await image.EvaluateAsync("image => image.decode()");
             var source = await image.EvaluateAsync<string>("image => image.currentSrc");
             imageSources.Add(source);
-            Assert.Contains(index == 0 ? "/images/about/dominique-portrait-" : "/images/about/founders-", source, StringComparison.Ordinal);
+            Assert.EndsWith("/images/about/dominique-patrick.webp", source, StringComparison.Ordinal);
             var bytes = await Page.EvaluateAsync<int>("async url => (await (await fetch(url, {cache:'no-store'})).arrayBuffer()).byteLength", source);
             Assert.InRange(bytes, 1, 65000);
-            Assert.InRange(await image.EvaluateAsync<int>("image => image.naturalWidth"), 1, 880);
+            Assert.Equal(945, await image.EvaluateAsync<int>("image => image.naturalWidth"));
+            Assert.Equal(945, await image.EvaluateAsync<int>("image => image.naturalHeight"));
+            Assert.Equal("contain", await image.EvaluateAsync<string>("image => getComputedStyle(image).objectFit"));
             await Expect(image).ToHaveAttributeAsync("loading", "lazy");
-            await Expect(image).ToHaveAttributeAsync("width", "880");
-            await Expect(image).ToHaveAttributeAsync("height", "1021");
+            await Expect(image).ToHaveAttributeAsync("width", "945");
+            await Expect(image).ToHaveAttributeAsync("height", "945");
             await Expect(profiles.Nth(index).GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", $"/{culture}/about");
         }
-        Assert.Equal(2, imageSources.Count);
+        Assert.Single(imageSources);
+        Assert.True(await Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth"));
+
+        await Page.GotoAsync($"{LocalTestApplication.PublicBaseUrl}/{culture}/about", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+        var hero = Page.Locator("[data-testid='about-hero']").GetByRole(AriaRole.Img);
+        await hero.EvaluateAsync("image => image.decode()");
+        Assert.Equal(imageSources.Single(), await hero.EvaluateAsync<string>("image => image.currentSrc"));
+        await Expect(hero).ToHaveAttributeAsync("width", "945");
+        await Expect(hero).ToHaveAttributeAsync("height", "945");
+        Assert.Equal("contain", await hero.EvaluateAsync<string>("image => getComputedStyle(image).objectFit"));
         Assert.True(await Page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth"));
     }
 
