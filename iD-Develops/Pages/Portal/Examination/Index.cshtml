@@ -21,6 +21,8 @@
         <input id="ExamId" type="hidden" value="@Model.PageState.ExamId" />
         <input id="RecordId" type="hidden" value="@Model.PageState.RecordId" />
 
+        <partial name="/Pages/Shared/Examination/_QuestionOverview.cshtml" model="Model.Pagination" />
+
         @* If the exam is in-progress but has no questions (or a question failed to load), handle gracefully *@
         @if (Model.PageState.QuestionsMetadata == null || !Model.PageState.QuestionsMetadata.Any() || Model.PageState.CurrentQuestion == null)
         {

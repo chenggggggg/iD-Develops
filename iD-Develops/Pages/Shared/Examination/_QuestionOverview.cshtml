@@ -1,0 +1,23 @@
+@using iD_Develops.Models
+@model PaginationModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PaginationModel> Localizer
+@{
+    var questions = Model.QuestionsMetadata?.OrderBy(question => question.QuestionNumber).ToArray() ?? Array.Empty<QuestionMetadata>();
+}
+<p hidden class="m-0 mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800" role="alert" data-exam-navigation-error></p>
+<section hidden id="examQuestionOverview" aria-labelledby="examQuestionOverviewTitle" data-exam-overview
+         data-save-error="@Localizer["NavigationSaveFailed"]" data-load-error="@Localizer["NavigationLoadFailed"]">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="examQuestionOverviewTitle" class="m-0 text-2xl font-semibold text-[var(--id-ink)]" tabindex="-1">@Localizer["AllQuestionsAction"]</h2>
+        <button type="button" class="min-h-11 touch-manipulation select-none rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[var(--id-ink)] hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:opacity-40" data-exam-overview-close>@Localizer["BackToQuestionAction"]</button>
+    </header>
+    <div class="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8" role="group" aria-label="@Localizer["QuestionNavigationLabel"]">
+        @for (var index = 0; index < questions.Length; index++)
+        {
+            var question = questions[index];
+            <button type="button" class="min-h-14 min-w-0 touch-manipulation select-none scroll-mt-24 scroll-mb-36 rounded-lg border border-slate-300 bg-white px-2 py-3 text-sm font-semibold text-[var(--id-ink)] hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] aria-[current=page]:border-[var(--id-blue)] aria-[current=page]:bg-[var(--id-blue-soft)] aria-[current=page]:text-[var(--id-blue)] disabled:opacity-40"
+                    data-action="load-question" data-question-id="@question.QuestionId" data-question-position="@(index + 1)"
+                    aria-current="@(question.QuestionId == Model.CurrentQuestionId ? "page" : null)">@Localizer["QuestionLabel", question.QuestionNumber]</button>
+        }
+    </div>
+</section>
