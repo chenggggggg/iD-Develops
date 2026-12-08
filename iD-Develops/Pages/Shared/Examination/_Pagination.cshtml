@@ -5,22 +5,22 @@
 @{
     var isTaking = Model.Mode == PaginationMode.Exam;
     var isEditing = Model.Mode == PaginationMode.Editing;
-    var currentNumber = Model.QuestionsMetadata?.FirstOrDefault(question => question.QuestionId == Model.CurrentQuestionId)?.QuestionNumber ?? 0;
-    var questionCount = Model.QuestionsMetadata?.Count ?? 0;
 }
 
-<div class="@(isTaking ? "fixed inset-x-0 bottom-0 z-[999] flex border-t border-[var(--id-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_14px_rgba(2,7,47,0.06)]" : isEditing ? "exam-pagination-bar h-auto flex-col sm:h-[50px] sm:flex-row" : "exam-pagination-bar")" data-exam-pagination>
+@if (isTaking)
+{
+    <partial name="/Pages/Shared/Examination/_TakingPagination.cshtml" model="Model" />
+}
+else
+{
+<div class="@(isEditing ? "exam-pagination-bar h-auto flex-col sm:h-[50px] sm:flex-row" : "exam-pagination-bar")" data-exam-pagination>
 
     <!-- LEFT: question navigation (takes all remaining space) -->
-    <div class="@(isTaking ? "flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain select-none data-[overflow=true]:cursor-grab data-[dragging=true]:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--id-blue)] py-1.5 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] [scrollbar-width:thin]" : isEditing ? "exam-pagination-left min-h-12 w-full sm:w-auto" : "exam-pagination-left")" data-exam-question-scroll tabindex="@(isTaking ? 0 : (int?)null)" role="@(isTaking ? "region" : null)" aria-label="@(isTaking ? Localizer["QuestionNavigationLabel"].Value : null)" aria-describedby="@(isTaking ? "examNavigationHelp" : null)">
-        @if (isTaking)
-        {
-            <span id="examNavigationHelp" class="sr-only">@Localizer["QuestionNavigationHelp"]</span>
-        }
+    <div class="@(isEditing ? "exam-pagination-left min-h-12 w-full sm:w-auto" : "exam-pagination-left")" data-exam-question-scroll>
         @if (Model.Mode != PaginationMode.Start)
         {
-            <div class="@(isTaking ? "flex w-max min-w-full items-stretch gap-1" : isEditing ? "question-button-group flex min-w-0 flex-1 items-stretch overflow-x-auto overscroll-x-contain [scrollbar-width:thin]" : "question-button-group")" role="group" data-editor-question-buttons="@(isEditing ? "true" : null)" aria-label="@Localizer["QuestionNavigationLabel"]">
-                @* Existing questions (Exam + Editing) *@
+            <div class="@(isEditing ? "question-button-group flex min-w-0 flex-1 items-stretch overflow-x-auto overscroll-x-contain [scrollbar-width:thin]" : "question-button-group")" role="group" data-editor-question-buttons="@(isEditing ? "true" : null)" aria-label="@Localizer["QuestionNavigationLabel"]">
+                @* Existing editor questions *@
                 @if (Model.QuestionsMetadata?.Count > 0)
                 {
                     @foreach (var questionMeta in Model.QuestionsMetadata)
@@ -28,20 +28,14 @@
                         var isActive = questionMeta.QuestionId == Model.CurrentQuestionId;
 
                         <button type="button"
-                                class="question-nav-btn @(isTaking ? "min-h-11 min-w-11 shrink-0 touch-manipulation select-none rounded-lg border-0 px-3" : null) @(isActive ? "is-active" : "")"
+                                class="question-nav-btn @(isActive ? "is-active" : "")"
                                 data-question-id="@questionMeta.QuestionId"
                                 data-action="load-question"
                                 aria-current="@(isActive ? "page" : null)"
                                 aria-label="@Localizer["QuestionLabel", questionMeta.QuestionNumber]">
-                            <span class="@(isTaking ? "text-sm font-semibold tabular-nums" : "question-nav-number")">@questionMeta.QuestionNumber</span>
+                            <span class="question-nav-number">@questionMeta.QuestionNumber</span>
                         </button>
                     }
-                }
-                else if (Model.Mode == PaginationMode.Exam)
-                {
-                    <div class="exam-pagination-empty">
-                        @Localizer["NoQuestions"]
-                    </div>
                 }
             </div>
             @if (Model.Mode == PaginationMode.Editing)
@@ -63,19 +57,8 @@
 
 
     <!-- RIGHT: action buttons (ALWAYS pinned right) -->
-    <div class="@(isTaking ? "flex shrink-0 flex-col items-center justify-center gap-1 border-l border-[var(--id-border)] py-1 pl-2 pr-[max(0.5rem,env(safe-area-inset-right))] sm:flex-row sm:gap-4 sm:py-2 sm:pl-4 sm:pr-[max(1rem,env(safe-area-inset-right))]" : isEditing ? "exam-pagination-right min-h-12 w-full shrink-0 justify-end border-t border-[var(--id-border)] sm:w-auto sm:border-t-0" : "exam-pagination-right")">
-        @if (Model.Mode == PaginationMode.Exam)
-        {
-            var hasQuestions = Model.QuestionsMetadata?.Count > 0;
-            <span class="text-xs font-medium tabular-nums text-[var(--id-muted)]" role="status" data-exam-progress data-format="@Localizer["QuestionProgress", "{current}", questionCount]">@Localizer["QuestionProgress", currentNumber, questionCount]</span>
-            <button type="button"
-                    id="submitExam"
-                    class="inline-flex min-h-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-lg border-0 bg-[var(--id-blue)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--id-blue-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled="@(!hasQuestions)">
-                @Localizer["SubmitAction"]
-            </button>
-        }
-        else if (Model.Mode == PaginationMode.Editing)
+    <div class="@(isEditing ? "exam-pagination-right min-h-12 w-full shrink-0 justify-end border-t border-[var(--id-border)] sm:w-auto sm:border-t-0" : "exam-pagination-right")">
+        @if (Model.Mode == PaginationMode.Editing)
         {
             <div class="exam-publish-status @(Model.IsPublished ? "is-published" : "is-draft")"
                  data-publish-status
@@ -200,6 +183,7 @@
 
     </div>
 </div>
+}
 
 @if (isTaking)
 {

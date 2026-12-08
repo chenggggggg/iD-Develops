@@ -9,4 +9,12 @@
   <data name="UnansweredQuestion" xml:space="preserve"><value>Vraag {0} is niet beantwoord.</value></data>
   <data name="UnansweredSingular" xml:space="preserve"><value>Er is nog een vraag onbeantwoord. Wil je toch inleveren?</value></data>
   <data name="QuestionNavigationHelp" xml:space="preserve"><value>Veeg, sleep of scrol om meer vragen te bereiken. Gebruik de pijltjestoetsen, Home of End om te scrollen wanneer deze navigatie de focus heeft.</value></data>
+  <data name="PreviousAction" xml:space="preserve"><value>Vorige</value></data>
+  <data name="PreviousQuestionLabel" xml:space="preserve"><value>Vorige vraag</value></data>
+  <data name="NextAction" xml:space="preserve"><value>Volgende</value></data>
+  <data name="NextQuestionLabel" xml:space="preserve"><value>Volgende vraag</value></data>
+  <data name="AllQuestionsAction" xml:space="preserve"><value>Alle vragen</value></data>
+  <data name="BackToQuestionAction" xml:space="preserve"><value>Terug naar de vraag</value></data>
+  <data name="NavigationSaveFailed" xml:space="preserve"><value>Je antwoord kon niet worden opgeslagen. Probeer het opnieuw voordat je naar een andere vraag gaat.</value></data>
+  <data name="NavigationLoadFailed" xml:space="preserve"><value>Deze vraag kon niet worden geladen. Je huidige antwoord staat er nog. Probeer het opnieuw.</value></data>
 </root>

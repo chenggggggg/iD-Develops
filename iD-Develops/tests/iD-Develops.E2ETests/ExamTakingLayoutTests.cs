@@ -154,18 +154,23 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         var url = $"{LocalTestApplication.PublicBaseUrl}/{culture}/examination/level-test/{data.Record.Id}?questionId={lastQuestion.Id}";
         Assert.Equal(200, (await Page.GotoAsync(url, new() { WaitUntil = WaitUntilState.DOMContentLoaded }))!.Status);
         var submit = Page.Locator("#submitExam");
-        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, $"exam-mobile-navigation-{width}.png") });
+        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"b46-question-{culture}-{width}.png") });
         await Expect(submit).ToBeInViewportAsync();
-        var navigation = Page.GetByRole(AriaRole.Group, new() { Name = culture == "nl-nl" ? "Vraagnavigatie" : "Question navigation", Exact = true });
+        await Expect(Page.Locator("[data-exam-next]")).ToBeDisabledAsync();
+        await Page.Locator("[data-exam-overview-toggle]").ClickAsync();
+        var navigation = Page.Locator("[data-exam-overview]");
         var active = navigation.Locator("[aria-current='page']");
         await Expect(active).ToHaveAttributeAsync("data-question-id", lastQuestion.Id.ToString());
         await Expect(active).ToBeInViewportAsync();
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync(culture == "nl-nl" ? "Vraag 30 van 30" : "Question 30 of 30");
+        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"b46-overview-{culture}-{width}.png") });
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("30/30");
         Assert.True(await Page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"));
 
+        await Page.Locator("[data-exam-overview-close]").ClickAsync();
         await SaveAsync(() => Page.GetByRole(AriaRole.Textbox).FillAsync("My final answer"));
         await Page.ReloadAsync(new() { WaitUntil = WaitUntilState.DOMContentLoaded });
         await Expect(Page.GetByRole(AriaRole.Textbox)).ToHaveValueAsync("My final answer");
+        await Page.Locator("[data-exam-overview-toggle]").ClickAsync();
         await Expect(active).ToBeInViewportAsync();
         var first = navigation.Locator("[data-action='load-question']").First;
         await first.FocusAsync();
@@ -173,7 +178,8 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Expect(submit).ToBeInViewportAsync();
         await first.PressAsync("Enter");
         await Expect(Page.Locator("#question1_A")).ToBeAttachedAsync();
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync(culture == "nl-nl" ? "Vraag 1 van 30" : "Question 1 of 30");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("1/30");
+        await Expect(Page.Locator("[data-exam-previous]")).ToBeDisabledAsync();
         Assert.InRange(await Page.Locator("[data-exam-header]").EvaluateAsync<double>("element => element.getBoundingClientRect().height"), 0, height / 3.0);
 
         await submit.ClickAsync();
@@ -202,76 +208,50 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
     [Theory]
     [InlineData(1440, 900)]
     [InlineData(390, 844)]
-    public async Task PublicExamPaginationSupportsMouseWheelDragAndKeyboardWithoutAccidentalNavigation(int width, int height)
+    public async Task PublicExamPaginationSupportsOverviewWheelAndKeyboardWithoutAccidentalNavigation(int width, int height)
     {
         await using var account = await CatalogBrowsingFixture.CreateAsync();
-        await using var data = await TakingFixture.CreateAsync(account.User.Id, portal: false, questionCount: 30);
+        await using var data = await TakingFixture.CreateAsync(account.User.Id, portal: false, questionCount: 90);
         await Page.SetViewportSizeAsync(width, height);
         await StubMediaAsync();
         await Page.GotoAsync($"{LocalTestApplication.PublicBaseUrl}/en-us/examination/level-test/{data.Record.Id}", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"b46-question-en-us-{width}.png") });
         await SaveAsync(() => Page.Locator("label[for='question1_B']").ClickAsync());
-        var navigation = Page.Locator("[data-exam-question-scroll]");
-        await Expect(navigation).ToHaveAttributeAsync("data-overflow", "true");
+        await Expect(Page.Locator("[data-exam-question-scroll]")).ToHaveCountAsync(0);
         var current = await Page.Locator("#questionId").InputValueAsync();
         var questionRequests = 0;
         Page.Request += (_, request) => { if (request.Url.Contains("handler=QuestionShell")) questionRequests++; };
-        var bounds = (await navigation.BoundingBoxAsync())!;
-        await navigation.FocusAsync();
-        await Page.Keyboard.PressAsync("Home");
-        await Page.Mouse.MoveAsync(bounds.X + bounds.Width / 2, bounds.Y + 22);
-        var pageTop = await Page.EvaluateAsync<double>("scrollY");
-        await Page.Mouse.WheelAsync(0, 160);
-        await Page.WaitForFunctionAsync("document.querySelector('[data-exam-question-scroll]').scrollLeft > 20");
-        Assert.InRange(Math.Abs(await Page.EvaluateAsync<double>("scrollY") - pageTop), 0, 1);
-        await Page.Keyboard.PressAsync("Home");
-        await Page.Mouse.WheelAsync(160, 0);
-        await Page.WaitForFunctionAsync("document.querySelector('[data-exam-question-scroll]').scrollLeft > 20");
-        await Page.Keyboard.PressAsync("Home");
-        var start = await navigation.EvaluateAsync<JsonElement>("""
-            element => {
-                const track = element.getBoundingClientRect();
-                const button = [...element.querySelectorAll('button')].filter(button => {
-                    const rect = button.getBoundingClientRect();
-                    return rect.left >= track.left && rect.right <= track.right - 6;
-                }).at(-1).getBoundingClientRect();
-                return {x:button.left + button.width / 2, y:button.top + button.height / 2};
-            }
-            """);
-        await Page.Mouse.MoveAsync((float)start.GetProperty("x").GetDouble(), (float)start.GetProperty("y").GetDouble());
-        await Page.Mouse.DownAsync();
-        await Page.Mouse.MoveAsync(bounds.X + 12, (float)start.GetProperty("y").GetDouble(), new() { Steps = 12 });
-        await Expect(navigation).ToHaveAttributeAsync("data-dragging", "true");
-        await Page.Mouse.UpAsync();
-        await Page.EvaluateAsync("() => new Promise(requestAnimationFrame)");
-        Assert.True(await navigation.EvaluateAsync<double>("element => element.scrollLeft") > 20);
+        var open = Page.GetByRole(AriaRole.Button, new() { Name = "All questions", Exact = true });
+        await open.FocusAsync();
+        await Page.Keyboard.PressAsync("Enter");
+        var navigation = Page.Locator("[data-exam-overview]");
+        await Expect(navigation).ToBeVisibleAsync();
+        await Expect(navigation.Locator("[data-action='load-question']")).ToHaveCountAsync(90);
+        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"b46-overview-en-us-{width}.png") });
+        await Page.Mouse.MoveAsync(width / 2f, height / 2f);
+        await Page.Mouse.WheelAsync(0, 200);
+        await Page.WaitForFunctionAsync("scrollY > 20");
         Assert.Equal(current, await Page.Locator("#questionId").InputValueAsync());
         Assert.Equal(0, questionRequests);
         await Expect(Page.Locator("#submitExam")).ToBeInViewportAsync();
-        await navigation.FocusAsync();
-        await Page.Keyboard.PressAsync("End");
-        var last = navigation.Locator("button").Last;
-        await Expect(last).ToBeInViewportAsync();
-        // At the horizontal boundary, vertical wheel input must remain usable.
-        await Page.EvaluateAsync("window.scrollTo(0, 0)");
-        await Page.Mouse.MoveAsync(bounds.X + bounds.Width / 2, bounds.Y + 22);
-        await Page.Mouse.WheelAsync(0, 120);
-        await Page.WaitForFunctionAsync("scrollY > 5");
+        var last = navigation.Locator("[data-action='load-question']").Last;
         await last.FocusAsync();
+        await Expect(last).ToBeInViewportAsync();
         await Page.Keyboard.PressAsync("Enter");
         await Expect(Page.GetByRole(AriaRole.Textbox)).ToBeVisibleAsync();
-        await SaveAsync(() => Page.GetByRole(AriaRole.Textbox).FillAsync("Saved after scrolling"));
-        await navigation.FocusAsync();
-        await Page.Keyboard.PressAsync("Home");
-        var first = navigation.Locator("button").First;
-        await Expect(first).ToBeInViewportAsync();
-        await first.ClickAsync();
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("90/90");
+        await SaveAsync(() => Page.GetByRole(AriaRole.Textbox).FillAsync("Saved after browsing questions"));
+        await open.ClickAsync();
+        var first = navigation.Locator("[data-action='load-question']").First;
+        await first.FocusAsync();
+        await Page.Keyboard.PressAsync("Enter");
         await Expect(Page.Locator("#question1_B")).ToBeCheckedAsync();
         await Page.Locator("#submitExam").ClickAsync();
         await Expect(Page.GetByRole(AriaRole.Dialog)).ToBeVisibleAsync();
         await Page.Keyboard.PressAsync("Escape");
         await using var db = LocalTestApplication.CreateDbContext();
-        var lastQuestion = data.Exam.Questions.Single(question => question.QuestionNumber == 30);
-        Assert.Equal("Saved after scrolling", (await db.ParticipantAnswers.SingleAsync(answer => answer.RecordId == data.Record.Id && answer.QuestionId == lastQuestion.Id)).AnswerText);
+        var lastQuestion = data.Exam.Questions.Single(question => question.QuestionNumber == 90);
+        Assert.Equal("Saved after browsing questions", (await db.ParticipantAnswers.SingleAsync(answer => answer.RecordId == data.Record.Id && answer.QuestionId == lastQuestion.Id)).AnswerText);
     }
 
     [Theory]
@@ -328,57 +308,55 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
     }
 
     [Fact]
-    public async Task PublicExamPaginationChromiumTouchSwipeKeepsTapNavigationWorking()
+    public async Task PublicExamPaginationChromiumOverviewTouchScrollKeepsTapNavigationWorking()
     {
         await using var account = await CatalogBrowsingFixture.CreateAsync();
-        await using var data = await TakingFixture.CreateAsync(account.User.Id, portal: false, questionCount: 30);
+        await using var data = await TakingFixture.CreateAsync(account.User.Id, portal: false, questionCount: 60);
         await using var mobile = await Browser.NewContextAsync(new() { ViewportSize = new() { Width = 390, Height = 844 }, IsMobile = true, HasTouch = true });
         var page = await mobile.NewPageAsync();
         await page.RouteAsync("**/e2e-exam-context.svg", route => route.FulfillAsync(new() { ContentType = "image/svg+xml", Body = "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='480'><rect width='400' height='480' fill='#005190'/></svg>" }));
         await page.GotoAsync($"{LocalTestApplication.PublicBaseUrl}/en-us/examination/level-test/{data.Record.Id}", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
-        var navigation = page.Locator("[data-exam-question-scroll]");
-        await Expect(navigation).ToHaveAttributeAsync("data-overflow", "true");
+        await page.GetByRole(AriaRole.Button, new() { Name = "All questions", Exact = true }).TapAsync();
         var current = await page.Locator("#questionId").InputValueAsync();
-        var bounds = (await navigation.BoundingBoxAsync())!;
         var cdp = await mobile.NewCDPSessionAsync(page);
-        var y = bounds.Y + 22;
-        var start = bounds.X + bounds.Width - 24;
-        await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchStart", ["touchPoints"] = new[] { new { x = start, y, id = 0 } } });
-        for (var step = 1; step <= 10; step++)
+        try
         {
-            await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchMove", ["touchPoints"] = new[] { new { x = start - step * 16, y, id = 0 } } });
-            await page.EvaluateAsync("() => new Promise(requestAnimationFrame)");
-        }
-        await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchEnd", ["touchPoints"] = Array.Empty<object>() });
-        await page.WaitForFunctionAsync("document.querySelector('[data-exam-question-scroll]').scrollLeft > 40");
-        Assert.Equal(current, await page.Locator("#questionId").InputValueAsync());
-        await Expect(page.Locator("#submitExam")).ToBeInViewportAsync();
-        await page.WaitForFunctionAsync("""
-            async () => {
-                const element = document.querySelector('[data-exam-question-scroll]');
-                const left = element.scrollLeft;
-                for (let frame = 0; frame < 4; frame++) {
-                    await new Promise(requestAnimationFrame);
-                    if (Math.abs(element.scrollLeft - left) > 0.5) return false;
+            await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchStart", ["touchPoints"] = new[] { new { x = 190, y = 600, id = 0 } } });
+            for (var step = 1; step <= 10; step++)
+            {
+                await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchMove", ["touchPoints"] = new[] { new { x = 190, y = 600 - step * 25, id = 0 } } });
+                await page.EvaluateAsync("() => new Promise(requestAnimationFrame)");
+            }
+            await cdp.SendAsync("Input.dispatchTouchEvent", new Dictionary<string, object> { ["type"] = "touchEnd", ["touchPoints"] = Array.Empty<object>() });
+            await page.WaitForFunctionAsync("scrollY > 40");
+            Assert.Equal(current, await page.Locator("#questionId").InputValueAsync());
+            await Expect(page.Locator("#submitExam")).ToBeInViewportAsync();
+            await page.WaitForFunctionAsync("""
+                async () => {
+                    const top = scrollY;
+                    for (let frame = 0; frame < 4; frame++) {
+                        await new Promise(requestAnimationFrame);
+                        if (Math.abs(scrollY - top) > 0.5) return false;
+                    }
+                    return true;
                 }
-                return true;
-            }
-            """);
-        // Tap a visible number after the native swipe, without focus/scrollIntoView.
-        var target = await navigation.EvaluateAsync<JsonElement>("""
-            element => {
-                const track = element.getBoundingClientRect();
-                const button = [...element.querySelectorAll('button')].find(button => {
+                """);
+            var target = await page.Locator("[data-exam-overview]").EvaluateAsync<JsonElement>("""
+                element => {
+                    const header = document.querySelector('[data-exam-header]').getBoundingClientRect();
+                    const footer = document.querySelector('[data-exam-pagination]').getBoundingClientRect();
+                    const button = [...element.querySelectorAll('[data-action="load-question"]')].find(button => {
+                        const rect = button.getBoundingClientRect();
+                        return rect.top >= header.bottom + 8 && rect.bottom <= footer.top - 8 && button.getAttribute('aria-current') !== 'page';
+                    });
                     const rect = button.getBoundingClientRect();
-                    return rect.left >= track.left + 4 && rect.right <= track.right - 4 && button.getAttribute('aria-current') !== 'page';
-                });
-                const rect = button.getBoundingClientRect();
-                return {id:button.dataset.questionId,x:rect.left+rect.width/2,y:rect.top+rect.height/2};
-            }
-            """);
-        await page.Touchscreen.TapAsync((float)target.GetProperty("x").GetDouble(), (float)target.GetProperty("y").GetDouble());
-        await Expect(page.Locator("#questionId")).ToHaveValueAsync(target.GetProperty("id").GetString()!);
-        await cdp.DetachAsync();
+                    return {id:button.dataset.questionId,x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+                }
+                """);
+            await page.Touchscreen.TapAsync((float)target.GetProperty("x").GetDouble(), (float)target.GetProperty("y").GetDouble());
+            await Expect(page.Locator("#questionId")).ToHaveValueAsync(target.GetProperty("id").GetString()!);
+        }
+        finally { await cdp.DetachAsync(); }
     }
     private async Task SaveAsync(Func<Task> action)
     {
@@ -390,6 +368,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
 
     private async Task GoToQuestionAsync(int questionId)
     {
+        await Page.Locator("[data-exam-overview-toggle]").ClickAsync();
         await Page.Locator($"[data-action='load-question'][data-question-id='{questionId}']").ClickAsync();
         await Expect(Page.Locator("#questionId")).ToHaveValueAsync(questionId.ToString());
     }

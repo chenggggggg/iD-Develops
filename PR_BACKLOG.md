@@ -25,14 +25,15 @@ one-active-PR workflow when implementation is authorized.
 Implementation, dedicated branches, commit/push, PR publication, merging after passing
 checks, and staging delivery of all three requests were explicitly authorized on
 2026-12-08. Fix verification failures until the checks succeed. Complete and merge one
-PR and confirm its staging deployment before starting the next. Production promotion
-is separate. The user confirmed replacing the photo on both the homepage and About
+PR before starting the next branch. Confirm each staging rollout before merging the
+following PR; implementation may proceed while the preceding staging checks run.
+Production promotion is separate. The user confirmed replacing the photo on both the homepage and About
 page, and using A2 throughout the A2 result advice.
 
 | Planning ID | Priority | Request | Estimated size | Status |
 | --- | --- | --- | --- | --- |
-| B45 | P0 - highest | Shared owner-supplied photo on the homepage and About page; retire replaced images | Small | Implementing on fix/shared-team-photo |
-| B46 | P0 - highest | Previous/Next exam navigation, position counter, and page-like question overview | Medium | Authorized; queued after B45 staging |
+| B45 | P0 - highest | Shared owner-supplied photo on the homepage and About page; retire replaced images | Small | Merged PR #83; staging pipeline running |
+| B46 | P0 - highest | Previous/Next exam navigation, position counter, and page-like question overview | Medium | Implementing on feature/exam-question-overview |
 | B47 | P0 - highest | Score-based A1/A2 course advice above the existing result guidance | Small-Medium | Authorized; queued after B46 staging |
 
 ## High-priority implementation queue - 2026-11-25
@@ -1627,8 +1628,10 @@ remain intact. No new environment variables are required.
 
 ## B45 - P0 - Shared owner photo on homepage and About page
 
-Status: implementation and verified Git/staging workflow authorized on 2026-12-08;
-implementing on `fix/shared-team-photo`.
+Status: merged in [PR #83](https://github.com/chenggggggg/iD-Develops/pull/83),
+merge commit `e2e589761deab4c4414a6ceed25515e506624532`. Release build, full
+formatting, 771 unit tests, 80 policy tests, and both-mode browser CI passed.
+Staging pipeline: https://github.com/chenggggggg/iD-Develops/actions/runs/48076543507.
 Priority: highest, alongside B46 and B47, ahead of older pending work.
 Estimated size: Small.
 
@@ -1658,7 +1661,8 @@ Inspected source: `Pages/Index.cshtml`, `Pages/About.cshtml`, and
 ## B46 - P0 - Sequential exam navigation with a question overview
 
 Status: implementation and verified Git/staging workflow authorized on 2026-12-08;
-queued after B45 is merged and deployed to staging.
+implementing on `feature/exam-question-overview` after B45 merged. Verify B45's
+staging rollout before merging B46.
 Priority: highest, alongside B45 and B47, ahead of older pending work.
 Estimated size: Medium.
 

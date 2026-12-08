@@ -1,0 +1,22 @@
+@using iD_Develops.Models
+@model PaginationModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<PaginationModel> Localizer
+@{
+    var questions = Model.QuestionsMetadata?.OrderBy(question => question.QuestionNumber).ToArray() ?? Array.Empty<QuestionMetadata>();
+    var index = Array.FindIndex(questions, question => question.QuestionId == Model.CurrentQuestionId);
+    var control = "inline-flex min-h-11 touch-manipulation select-none items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[var(--id-ink)] hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-40";
+}
+<div class="fixed inset-x-0 bottom-0 z-[999] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--id-border)] bg-white pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] shadow-[0_-2px_14px_rgba(2,7,47,0.06)]" data-exam-pagination data-exam-taking-navigation>
+    <nav class="flex min-w-0 flex-[1_0_100%] items-center justify-between gap-2 sm:flex-[1_1_0%]" aria-label="@Localizer["QuestionNavigationLabel"]">
+        <button type="button" class="@control" data-exam-previous aria-label="@Localizer["PreviousQuestionLabel"]" disabled="@(index <= 0)">@Localizer["PreviousAction"]</button>
+        <span class="px-2 text-sm font-semibold tabular-nums text-[var(--id-muted)]" role="status" data-exam-progress
+              data-format="@Localizer["QuestionProgress", "{current}", questions.Length]"
+              aria-label="@Localizer["QuestionProgress", index + 1, questions.Length]">@(index + 1)/@questions.Length</span>
+        <button type="button" class="@control" data-exam-next aria-label="@Localizer["NextQuestionLabel"]" disabled="@(index < 0 || index >= questions.Length - 1)">@Localizer["NextAction"]</button>
+    </nav>
+    <div class="flex w-full items-center justify-between gap-3 sm:w-auto">
+        <button type="button" class="min-h-11 touch-manipulation select-none rounded-lg border-0 bg-transparent px-2 py-2 text-xs font-medium text-[var(--id-muted)] hover:bg-slate-50 hover:text-[var(--id-blue)] active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:opacity-40"
+                data-exam-overview-toggle aria-controls="examQuestionOverview" aria-expanded="false" disabled="@(questions.Length == 0)">@Localizer["AllQuestionsAction"]</button>
+        <button type="button" id="submitExam" class="inline-flex min-h-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-lg border-0 bg-[var(--id-blue)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--id-blue-dark)] active:bg-[var(--id-blue-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-50" disabled="@(questions.Length == 0)">@Localizer["SubmitAction"]</button>
+    </div>
+</div>

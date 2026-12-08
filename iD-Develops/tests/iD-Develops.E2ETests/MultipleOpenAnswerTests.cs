@@ -280,6 +280,7 @@ public sealed class MultipleOpenAnswerTests : DiagnosticPageTest
     }
     private async Task NavigateAsync(int questionId)
     {
+        await Page.Locator("[data-exam-overview-toggle]").ClickAsync();
         await Page.Locator($"[data-action='load-question'][data-question-id='{questionId}']").ClickAsync();
         await Expect(Page.Locator("#questionId")).ToHaveValueAsync(questionId.ToString());
     }

@@ -22,6 +22,8 @@
         <input id="ExamId" type="hidden" value="@Model.PageState.ExamId" />
         <input id="RecordId" type="hidden" value="@Model.PageState.RecordId" />
 
+        <partial name="/Pages/Shared/Examination/_QuestionOverview.cshtml" model="Model.Pagination" />
+
         @if (Model.PageState.QuestionsMetadata == null || !Model.PageState.QuestionsMetadata.Any() || Model.PageState.CurrentQuestion == null)
         {
             <div class="exam-empty-state">

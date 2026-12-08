@@ -6,6 +6,10 @@
     let autosaveTimer = null;
     let saveInFlightPromise = null;
     let lastSavedFingerprint = null;
+    let navigationInProgress = false;
+    let navigationController = null;
+    let lastQuestionFocus = null;
+    let questionScrollY = 0;
 
     function getAntiForgeryToken() {
         const tokenInput =
@@ -59,23 +63,77 @@
             buttons[0].focus();
         });
     }
-    function setActiveQuestionButton(questionId) {
-        document.querySelectorAll(".question-nav-btn[data-question-id]").forEach(btn => {
-            const btnId = Number(btn.dataset.questionId);
-            const active = btnId === Number(questionId);
-            btn.classList.toggle("is-active", active);
-            btn.setAttribute("aria-current", active ? "page" : "false");
-            if (active) {
-                const progress = document.querySelector("[data-exam-progress]");
-                if (progress) progress.textContent = progress.dataset.format.replace("{current}", btn.textContent.trim());
-                const scroller = btn.closest("[data-exam-question-scroll]");
-                if (scroller) {
-                    const buttonRect = btn.getBoundingClientRect();
-                    const scrollRect = scroller.getBoundingClientRect();
-                    scroller.scrollLeft += buttonRect.left - scrollRect.left - (scrollRect.width - buttonRect.width) / 2;
-                }
-            }
+    function questionButtons() {
+        return Array.from(document.querySelectorAll("[data-exam-overview] [data-action='load-question']"));
+    }
+
+    function updateNavigationControls() {
+        const buttons = questionButtons();
+        const index = buttons.findIndex(button => Number(button.dataset.questionId) === getCurrentQuestionIdFromDom());
+        const busy = navigationInProgress || submitInProgress;
+        const overviewOpen = document.querySelector("[data-exam-overview]")?.hidden === false;
+        const previous = document.querySelector("[data-exam-previous]");
+        const next = document.querySelector("[data-exam-next]");
+        if (previous) previous.disabled = busy || overviewOpen || index <= 0;
+        if (next) next.disabled = busy || overviewOpen || index < 0 || index >= buttons.length - 1;
+        document.querySelectorAll("[data-exam-overview-toggle], [data-exam-overview-close]").forEach(button => {
+            button.disabled = busy || buttons.length === 0 || !getQuestionHost();
         });
+        buttons.forEach(button => { button.disabled = busy; });
+        document.querySelector("[data-exam-taking-navigation]")?.setAttribute("aria-busy", String(busy));
+    }
+
+    function setActiveQuestionButton(questionId) {
+        const buttons = questionButtons();
+        const index = buttons.findIndex(button => Number(button.dataset.questionId) === Number(questionId));
+        buttons.forEach((button, position) => {
+            if (position === index) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+        });
+        const progress = document.querySelector("[data-exam-progress]");
+        if (progress) {
+            progress.textContent = `${index + 1}/${buttons.length}`;
+            progress.setAttribute("aria-label", progress.dataset.format.replace("{current}", String(index + 1)));
+        }
+        updateNavigationControls();
+    }
+
+    function focusQuestion() {
+        const host = getQuestionHost();
+        if (!host) return;
+        const target = lastQuestionFocus?.isConnected && host.contains(lastQuestionFocus) ? lastQuestionFocus : host;
+        if (target === host) host.tabIndex = -1;
+        target.focus({ preventScroll: true });
+    }
+
+    function setOverview(open, restoreFocus = true) {
+        const overview = document.querySelector("[data-exam-overview]");
+        const pane = document.getElementById("question-container");
+        if (!overview || !pane || overview.hidden === !open) return;
+        if (open && (navigationInProgress || submitInProgress)) return;
+        if (open) questionScrollY = window.scrollY;
+        pane.hidden = open;
+        overview.hidden = !open;
+        document.querySelector("[data-exam-overview-toggle]")?.setAttribute("aria-expanded", String(open));
+        updateNavigationControls();
+        if (open) {
+            window.scrollTo({ top: 0, behavior: "instant" });
+            const current = overview.querySelector("[aria-current='page']") || overview.querySelector("h2");
+            current?.focus({ preventScroll: true });
+            current?.scrollIntoView({ block: "nearest" });
+        } else if (restoreFocus) {
+            window.scrollTo({ top: questionScrollY, behavior: "instant" });
+            focusQuestion();
+        }
+    }
+
+    function showNavigationError(kind) {
+        const error = document.querySelector("[data-exam-navigation-error]");
+        const overview = document.querySelector("[data-exam-overview]");
+        if (!error || !overview) return;
+        error.textContent = kind === "save" ? overview.dataset.saveError : overview.dataset.loadError;
+        error.hidden = false;
+        error.scrollIntoView({ block: "center" });
     }
 
     function getCurrentQuestionIdFromDom() {
@@ -186,10 +244,11 @@
         }
     }
 
-    async function fetchPartial(url) {
+    async function fetchPartial(url, signal) {
         try {
             const res = await fetch(url, {
                 method: "GET",
+                signal,
                 headers: {
                     "X-Requested-With": "XMLHttpRequest",
                     "Accept": "text/html"
@@ -207,8 +266,13 @@
             }
 
             window.ExamConnectivity?.noteSuccess?.();
+            if (res.redirected) {
+                window.location.href = res.url;
+                return null;
+            }
             return await res.text();
         } catch (err) {
+            if (err.name === "AbortError") return null;
             window.ExamConnectivity?.handleFailure(
                 null,
                 err,
@@ -263,89 +327,6 @@
         }, delayMs);
     }
 
-    function wireQuestionScroller() {
-        const scroller = document.querySelector("[data-exam-question-scroll]");
-        if (!scroller || !document.querySelector("[data-exam-progress]")) return;
-
-        let drag = null;
-        let suppressMouseClick = false;
-        const maximum = () => Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-        const updateOverflow = () => { scroller.dataset.overflow = String(maximum() > 1); };
-        const scrollTo = position => { scroller.scrollLeft = Math.max(0, Math.min(maximum(), position)); };
-        updateOverflow();
-        const observer = new ResizeObserver(updateOverflow);
-        observer.observe(scroller);
-        const group = scroller.querySelector("[role='group']");
-        if (group) observer.observe(group);
-
-        scroller.addEventListener("pointerdown", event => {
-            // Touch/pen panning and pinch zoom stay entirely native. Do not capture
-            // mouse input on the scrollbar itself, or its thumb stops working.
-            if (event.isPrimary) suppressMouseClick = false;
-            if (event.pointerType !== "mouse" || event.button !== 0 || !event.isPrimary) return;
-            if (maximum() <= 1 || event.clientY >= scroller.getBoundingClientRect().top + scroller.clientHeight) return;
-            drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: scroller.scrollLeft, active: false };
-        });
-        scroller.addEventListener("pointermove", event => {
-            if (!drag || drag.id !== event.pointerId) return;
-            const delta = event.clientX - drag.x;
-            if (!drag.active) {
-                if (Math.abs(delta) < 6) return;
-                if (Math.abs(event.clientY - drag.y) > Math.abs(delta)) { drag = null; return; }
-                drag.active = true;
-                scroller.dataset.dragging = "true";
-                scroller.setPointerCapture(event.pointerId);
-            }
-            event.preventDefault();
-            scrollTo(drag.left - delta);
-        });
-        const finishDrag = event => {
-            if (!drag || drag.id !== event.pointerId) return;
-            suppressMouseClick = drag.active;
-            drag = null;
-            delete scroller.dataset.dragging;
-            if (scroller.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
-        };
-        scroller.addEventListener("pointerup", finishDrag);
-        scroller.addEventListener("pointercancel", finishDrag);
-        scroller.addEventListener("lostpointercapture", finishDrag);
-        scroller.addEventListener("pointerleave", event => {
-            if (drag && !drag.active) finishDrag(event);
-        });
-        scroller.addEventListener("click", event => {
-            // A drag can synthesize a click on the question beneath the release.
-            // Keyboard activation has detail=0 and must continue to work.
-            if (!suppressMouseClick || event.detail === 0) return;
-            suppressMouseClick = false;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-        }, true);
-
-        scroller.addEventListener("wheel", event => {
-            // Horizontal trackpads, Shift+wheel, and pinch zoom retain browser behavior.
-            if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
-            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientWidth : 1;
-            const next = Math.max(0, Math.min(maximum(), scroller.scrollLeft + event.deltaY * unit));
-            if (Math.abs(next - scroller.scrollLeft) < 1) return;
-            event.preventDefault();
-            scrollTo(next);
-        }, { passive: false });
-        scroller.addEventListener("keydown", event => {
-            if (event.target !== scroller || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-            const step = Math.max(44, scroller.clientWidth * 0.8);
-            const target = {
-                ArrowLeft: scroller.scrollLeft - 44,
-                ArrowRight: scroller.scrollLeft + 44,
-                PageUp: scroller.scrollLeft - step,
-                PageDown: scroller.scrollLeft + step,
-                Home: 0,
-                End: maximum()
-            }[event.key];
-            if (target === undefined) return;
-            event.preventDefault();
-            scrollTo(target);
-        });
-    }
     function wireTakeAutosave() {
         document.addEventListener("input", (e) => {
             const el = e.target;
@@ -373,36 +354,61 @@
     }
 
     window.loadQuestion = async function (questionId) {
-        try { await window.submitCurrentAnswer({ source: "navigation" }); } catch { }
-
         const host = getQuestionHost();
-        if (!host) return;
-
-        const examId = getExamIdFromDom();
-        const recordId = getRecordIdFromDom();
-
-        const url =
-            `${getPagePath()}?handler=QuestionShell` +
-            `&questionId=${encodeURIComponent(questionId)}` +
-            (examId ? `&examId=${encodeURIComponent(examId)}` : "") +
-            (recordId ? `&recordId=${encodeURIComponent(recordId)}` : "");
-
-        const html = await fetchPartial(url);
-        if (!html) return;
-
-        host.innerHTML = html;
-        setActiveQuestionButton(questionId);
-        if (document.querySelector('[data-exam-progress]')) window.scrollTo({ top: 0, behavior: 'instant' });
-
+        if (!host || navigationInProgress || submitInProgress) return false;
+        if (!questionButtons().some(button => Number(button.dataset.questionId) === Number(questionId))) return false;
+        if (Number(questionId) === getCurrentQuestionIdFromDom()) {
+            setOverview(false);
+            return true;
+        }
+        navigationInProgress = true;
+        const controller = new AbortController();
+        navigationController = controller;
+        host.inert = true;
+        updateNavigationControls();
+        const error = document.querySelector("[data-exam-navigation-error]");
+        if (error) error.hidden = true;
         try {
+            let saved;
+            try { saved = await window.submitCurrentAnswer({ source: "navigation" }); }
+            catch { saved = { success: false }; }
+            if (!saved?.success) {
+                showNavigationError("save");
+                return false;
+            }
+            if (controller.signal.aborted || submitInProgress) return false;
+            const examId = getExamIdFromDom();
+            const recordId = getRecordIdFromDom();
+            const url = `${getPagePath()}?handler=QuestionShell&questionId=${encodeURIComponent(questionId)}` +
+                (examId ? `&examId=${encodeURIComponent(examId)}` : "") +
+                (recordId ? `&recordId=${encodeURIComponent(recordId)}` : "");
+            const html = await fetchPartial(url, controller.signal);
+            if (controller.signal.aborted || submitInProgress) return false;
+            if (!html) {
+                showNavigationError("load");
+                return false;
+            }
+            host.innerHTML = html;
+            setOverview(false, false);
+            setActiveQuestionButton(questionId);
+            lastQuestionFocus = null;
+            host.inert = false;
+            window.scrollTo({ top: 0, behavior: "instant" });
+            focusQuestion();
             const u = new URL(window.location.href);
             u.searchParams.set("questionId", String(questionId));
             history.replaceState({}, "", u.toString());
-        } catch { }
-
-        const payload = extractAnswerPayload();
-        if (payload.ok) {
-            lastSavedFingerprint = fingerprintPayload(payload);
+            const payload = extractAnswerPayload();
+            if (payload.ok) lastSavedFingerprint = fingerprintPayload(payload);
+            return true;
+        } catch {
+            if (!controller.signal.aborted) showNavigationError("load");
+            return false;
+        } finally {
+            navigationInProgress = false;
+            navigationController = null;
+            host.inert = false;
+            updateNavigationControls();
         }
     };
 
@@ -440,6 +446,8 @@
 
         let restoreSubmitFocus = false;
         submitInProgress = true;
+        navigationController?.abort();
+        updateNavigationControls();
         const submitBtn = document.querySelector("#submitExam");
         if (submitBtn) submitBtn.disabled = true;
 
@@ -509,17 +517,42 @@
                 if (submitBtn) submitBtn.disabled = false;
                 if (restoreSubmitFocus) submitBtn?.focus({ preventScroll: true });
             }
+            updateNavigationControls();
         }
     };
 
     document.addEventListener("click", (e) => {
-        const btn = e.target.closest(".question-nav-btn[data-action='load-question']");
+        const previous = e.target.closest("[data-exam-previous]");
+        const next = e.target.closest("[data-exam-next]");
+        if (previous || next) {
+            const buttons = questionButtons();
+            const index = buttons.findIndex(button => Number(button.dataset.questionId) === getCurrentQuestionIdFromDom());
+            const target = buttons[index + (next ? 1 : -1)];
+            if (target) window.loadQuestion(Number(target.dataset.questionId));
+            return;
+        }
+        if (e.target.closest("[data-exam-overview-toggle]")) {
+            setOverview(document.querySelector("[data-exam-overview]")?.hidden === true);
+            return;
+        }
+        if (e.target.closest("[data-exam-overview-close]")) {
+            setOverview(false);
+            return;
+        }
+        const btn = e.target.closest("[data-exam-overview] [data-action='load-question']");
         if (!btn) return;
 
         const qid = Number(btn.dataset.questionId);
         if (!Number.isFinite(qid) || qid <= 0) return;
 
         window.loadQuestion(qid);
+    });
+
+    document.addEventListener("focusin", event => {
+        if (getQuestionHost()?.contains(event.target)) lastQuestionFocus = event.target;
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !navigationInProgress && !submitInProgress) setOverview(false);
     });
 
     document.addEventListener("DOMContentLoaded", async function () {
@@ -539,7 +572,7 @@
             }
         }
 
-        wireQuestionScroller();
+        updateNavigationControls();
         wireTakeAutosave();
     });
 })();
