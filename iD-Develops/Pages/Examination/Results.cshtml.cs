@@ -71,6 +71,8 @@ namespace iD_Develops.Pages.Examination
         public int? ExamVersionNumber { get; private set; }
         public int? TimeLimitSeconds { get; private set; }
         public int UnansweredCount => Questions.Count(question => !question.IsAnswered);
+        public string? CourseAdviceText { get; private set; }
+        public bool CourseAdviceRequiresContact { get; private set; }
 
         private readonly ApplicationDbContext _dbContext;
         private readonly IExamVersionService _examVersionService;
@@ -136,6 +138,12 @@ namespace iD_Develops.Pages.Examination
             var correctCount = evaluation.ParticipantAnswers.Count(a => a.IsCorrect);
 
             Summary = BuildSummary(record, exam, evaluation.Score, evaluation.MaxScore, correctCount, orderedQuestions.Count);
+            if (evaluation.MaxScore > 0 && orderedQuestions.Count > 0 &&
+                PublicLevelTestAdvice.Resolve(exam.PublicSlug, evaluation.Score) is { } courseAdvice)
+            {
+                CourseAdviceText = _localizer[courseAdvice.MessageKey, courseAdvice.Level, courseAdvice.Course];
+                CourseAdviceRequiresContact = courseAdvice.ContactRequired;
+            }
             Questions = orderedQuestions
                 .Select(question => BuildQuestionReviewItem(question, answersByQuestionId))
                 .ToList();

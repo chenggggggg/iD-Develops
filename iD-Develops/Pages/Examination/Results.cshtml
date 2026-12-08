@@ -36,7 +36,17 @@
                     <span aria-hidden="true"> &middot; </span>
                     @Localizer["TimeLimitLabel"]: @(Model.TimeLimitSeconds is > 0 ? iD_Develops.Utilities.ExamDuration.Format(Model.TimeLimitSeconds.Value) : Localizer["NoTimeLimit"].Value)
                 </p>
-                <p class="m-0 mt-6 max-w-2xl text-base leading-7 text-[var(--id-muted)]">@Model.Summary.AdviceText</p>
+                @if (!string.IsNullOrWhiteSpace(Model.CourseAdviceText))
+                {
+                    <p class="m-0 mt-6 max-w-2xl text-base leading-7 text-[var(--id-ink)]" data-result-course-advice>
+                        @Model.CourseAdviceText
+                        @if (Model.CourseAdviceRequiresContact)
+                        {
+                            <text> </text><a class="text-[var(--id-blue)] underline underline-offset-2 hover:text-[var(--id-blue-dark)]" href="mailto:info@id-develops.com">info@id-develops.com</a>
+                        }
+                    </p>
+                }
+                <p class="m-0 mt-6 max-w-2xl text-base leading-7 text-[var(--id-muted)]" data-result-review-advice>@Model.Summary.AdviceText</p>
                 <div class="mt-6 grid gap-3 sm:flex sm:flex-wrap">
                     <a class="@primaryButton" href="#question-review">@Localizer["ReviewAnswersAction"] <span aria-hidden="true">&darr;</span></a>
                     <a class="@secondaryButton" href="https://koalendar.com/e/test-results-options" target="_blank" rel="noopener noreferrer">@Localizer["AdviceCallButton"] <span aria-hidden="true">&nearr;</span></a>
