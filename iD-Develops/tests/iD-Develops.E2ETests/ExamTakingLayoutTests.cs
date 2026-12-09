@@ -11,6 +11,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
 {
     [Theory]
     [InlineData(false, "en-us", 1440)]
+    [InlineData(false, "en-us", 2560)]
     [InlineData(false, "nl-nl", 768)]
     [InlineData(false, "nl-nl", 390)]
     [InlineData(false, "en-us", 320)]
@@ -84,6 +85,12 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         Assert.True(metrics.GetProperty("choiceHeight").GetDouble() >= 44);
         Assert.Equal("left", metrics.GetProperty("choiceAlignment").GetString());
         Assert.True(metrics.GetProperty("pageWidth").GetDouble() <= metrics.GetProperty("viewportWidth").GetDouble(), metrics.ToString());
+        var navigation = Page.GetByRole(AriaRole.Navigation, new() { Name = culture == "nl-nl" ? "Vraagnavigatie" : "Question navigation", Exact = true });
+        var navigationBox = (await navigation.BoundingBoxAsync())!;
+        Assert.InRange(navigationBox.Width, 0, 384.5);
+        await Expect(navigation.Locator("[data-exam-previous]")).ToBeInViewportAsync();
+        await Expect(navigation.Locator("[data-exam-next]")).ToBeInViewportAsync();
+        await Expect(navigation.Locator("[data-exam-progress]")).ToHaveTextAsync($"{(culture == "nl-nl" ? "Vraag" : "Question")} 1/{data.Exam.Questions.Count}");
 
         await SaveAsync(() => Page.Locator("label[for='question1_A']").ClickAsync());
         await Expect(Page.Locator("#question1_A")).ToBeCheckedAsync();
@@ -163,7 +170,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Expect(active).ToHaveAttributeAsync("data-question-id", lastQuestion.Id.ToString());
         await Expect(active).ToBeInViewportAsync();
         await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"b46-overview-{culture}-{width}.png") });
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("30/30");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync(culture == "nl-nl" ? "Vraag 30/30" : "Question 30/30");
         Assert.True(await Page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"));
 
         await Page.Locator("[data-exam-overview-close]").ClickAsync();
@@ -178,7 +185,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Expect(submit).ToBeInViewportAsync();
         await first.PressAsync("Enter");
         await Expect(Page.Locator("#question1_A")).ToBeAttachedAsync();
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("1/30");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync(culture == "nl-nl" ? "Vraag 1/30" : "Question 1/30");
         await Expect(Page.Locator("[data-exam-previous]")).ToBeDisabledAsync();
         Assert.InRange(await Page.Locator("[data-exam-header]").EvaluateAsync<double>("element => element.getBoundingClientRect().height"), 0, height / 3.0);
 
@@ -239,7 +246,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Expect(last).ToBeInViewportAsync();
         await Page.Keyboard.PressAsync("Enter");
         await Expect(Page.GetByRole(AriaRole.Textbox)).ToBeVisibleAsync();
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("90/90");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("Question 90/90");
         await SaveAsync(() => Page.GetByRole(AriaRole.Textbox).FillAsync("Saved after browsing questions"));
         await open.ClickAsync();
         var first = navigation.Locator("[data-action='load-question']").First;
