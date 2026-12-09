@@ -25,7 +25,7 @@ public sealed class ExamNavigationInteractionTests : DiagnosticPageTest
         await Page.SetViewportSizeAsync(width, 844);
         await SetupAsync();
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Previous question", Exact = true })).ToBeDisabledAsync();
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("1/3");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("Question 1/3");
         await Page.GetByLabel("Answer", new() { Exact = true }).FillAsync("My first answer");
         await Page.GetByRole(AriaRole.Button, new() { Name = "All questions", Exact = true }).ClickAsync();
         await Expect(Page.Locator("#question-container")).ToBeHiddenAsync();
@@ -36,12 +36,12 @@ public sealed class ExamNavigationInteractionTests : DiagnosticPageTest
 
         await Page.GetByRole(AriaRole.Button, new() { Name = "Next question", Exact = true }).ClickAsync();
         await Expect(Page.Locator("#questionId")).ToHaveValueAsync("29");
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("2/3");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("Question 2/3");
         Assert.Equal("My first answer", _answers[11]);
         await Page.GetByRole(AriaRole.Button, new() { Name = "All questions", Exact = true }).ClickAsync();
         await Page.GetByRole(AriaRole.Button, new() { Name = "Question 3", Exact = true }).ClickAsync();
         await Expect(Page.Locator("#questionId")).ToHaveValueAsync("73");
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("3/3");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("Question 3/3");
         await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Next question", Exact = true })).ToBeDisabledAsync();
         await Page.GetByRole(AriaRole.Button, new() { Name = "All questions", Exact = true }).ClickAsync();
         await Page.GetByRole(AriaRole.Button, new() { Name = "Question 1", Exact = true }).ClickAsync();
@@ -140,7 +140,7 @@ public sealed class ExamNavigationInteractionTests : DiagnosticPageTest
         await SetupAsync(questionCount: questionCount);
         await Expect(Page.Locator("[data-exam-previous]")).ToBeDisabledAsync();
         await Expect(Page.Locator("[data-exam-next]")).ToBeDisabledAsync();
-        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync($"{questionCount}/{questionCount}");
+        await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync($"Question {questionCount}/{questionCount}");
         if (questionCount == 0)
             await Expect(Page.Locator("[data-exam-overview-toggle]")).ToBeDisabledAsync();
         else
@@ -200,7 +200,7 @@ public sealed class ExamNavigationInteractionTests : DiagnosticPageTest
                 </main>
                 <div data-exam-taking-navigation class="fixed inset-x-0 bottom-0 bg-white p-4">
                   <button data-exam-previous aria-label="Previous question">Previous</button>
-                  <span data-exam-progress data-format="Question {current} of {{questionCount}}">{{(questionCount > 0 ? 1 : 0)}}/{{questionCount}}</span>
+                  <span data-exam-progress data-format="Question {current} of {{questionCount}}" data-display-format="Question {current}/{{questionCount}}">Question {{(questionCount > 0 ? 1 : 0)}}/{{questionCount}}</span>
                   <button data-exam-next aria-label="Next question">Next</button>
                   <button data-exam-overview-toggle>All questions</button><button id="submitExam">Submit exam</button>
                 </div>

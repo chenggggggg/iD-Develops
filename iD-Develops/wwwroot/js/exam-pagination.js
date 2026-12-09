@@ -92,7 +92,7 @@
         });
         const progress = document.querySelector("[data-exam-progress]");
         if (progress) {
-            progress.textContent = `${index + 1}/${buttons.length}`;
+            progress.textContent = progress.dataset.displayFormat.replace("{current}", String(index + 1));
             progress.setAttribute("aria-label", progress.dataset.format.replace("{current}", String(index + 1)));
         }
         updateNavigationControls();
