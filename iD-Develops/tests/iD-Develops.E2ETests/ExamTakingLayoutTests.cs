@@ -11,10 +11,12 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
 {
     [Theory]
     [InlineData(false, "en-us", 1440)]
+    [InlineData(false, "en-us", 1024)]
     [InlineData(false, "en-us", 2560)]
     [InlineData(false, "nl-nl", 768)]
     [InlineData(false, "nl-nl", 390)]
     [InlineData(false, "en-us", 320)]
+    [InlineData(false, "nl-nl", 320)]
     [InlineData(false, "nl-nl", 844)]
     [InlineData(true, "en-us", 1440)]
     [InlineData(true, "en-us", 390)]
@@ -32,6 +34,31 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
             Assert.True((await Page.GotoAsync(LocalTestApplication.PublicBaseUrl + path, new() { WaitUntil = WaitUntilState.DOMContentLoaded }))!.Ok);
 
         await VerifyTakingLayoutAsync(data, culture, width, portal);
+    }
+
+    private async Task AssertPaginationLayoutAsync(int width)
+    {
+        await Page.EvaluateAsync("() => document.fonts.ready");
+        var footer = Page.Locator("[data-exam-taking-navigation]");
+        var footerBox = (await footer.BoundingBoxAsync())!;
+        var previousBox = (await footer.Locator("[data-exam-previous]").BoundingBoxAsync())!;
+        foreach (var selector in new[] { "[data-exam-previous]", "[data-exam-next]", "[data-exam-overview-toggle]", "#submitExam" })
+        {
+            var button = footer.Locator(selector);
+            var box = (await button.BoundingBoxAsync())!;
+            Assert.True(box.Width >= 43.5 && box.Height >= 43.5, $"{selector} must retain a 44px touch target");
+            Assert.InRange(Math.Abs(box.Y - previousBox.Y), 0, 1);
+            Assert.True(box.X >= footerBox.X && box.X + box.Width <= footerBox.X + footerBox.Width + 1);
+            await Expect(button.Locator("svg[aria-hidden='true']")).ToBeVisibleAsync();
+            if (width < 1024) await Expect(button.Locator("span")).ToBeHiddenAsync();
+            else await Expect(button.Locator("span")).ToBeVisibleAsync();
+        }
+        if (width >= 1024)
+        {
+            var navigationBox = (await footer.GetByRole(AriaRole.Navigation).BoundingBoxAsync())!;
+            var viewportWidth = await Page.EvaluateAsync<int>("document.documentElement.clientWidth");
+            Assert.InRange(Math.Abs(navigationBox.X + navigationBox.Width / 2 - viewportWidth / 2.0), 0, 1);
+        }
     }
 
     private async Task StubMediaAsync()
@@ -91,6 +118,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Expect(navigation.Locator("[data-exam-previous]")).ToBeInViewportAsync();
         await Expect(navigation.Locator("[data-exam-next]")).ToBeInViewportAsync();
         await Expect(navigation.Locator("[data-exam-progress]")).ToHaveTextAsync($"{(culture == "nl-nl" ? "Vraag" : "Question")} 1/{data.Exam.Questions.Count}");
+        await AssertPaginationLayoutAsync(width);
 
         await SaveAsync(() => Page.Locator("label[for='question1_A']").ClickAsync());
         await Expect(Page.Locator("#question1_A")).ToBeCheckedAsync();
@@ -119,7 +147,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         Assert.True(await Page.EvaluateAsync<bool>("document.querySelector('label[for=\"question1_D\"]').getBoundingClientRect().bottom <= document.querySelector('[data-exam-pagination]').getBoundingClientRect().top"));
         Assert.InRange(await Page.Locator("[data-exam-header]").EvaluateAsync<double>("header => header.getBoundingClientRect().top"), 0, 1);
         await Page.EvaluateAsync("window.scrollTo(0, 0)");
-        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, $"b22-{(portal ? "portal" : "public")}-{culture}-{width}.png"), FullPage = true });
+        await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"exam-taking-{(portal ? "portal" : "public")}-{culture}-{width}.png"), FullPage = true });
 
         await GoToQuestionAsync(data.Exam.Questions.Single(question => question.QuestionNumber == 2).Id);
         var openAnswer = Page.GetByRole(AriaRole.Textbox, new() { Name = "Explain your choice.", Exact = true });
@@ -171,6 +199,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Expect(active).ToBeInViewportAsync();
         await Page.ScreenshotAsync(new() { Path = Path.Combine(AppContext.BaseDirectory, "test-results", $"b46-overview-{culture}-{width}.png") });
         await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync(culture == "nl-nl" ? "Vraag 30/30" : "Question 30/30");
+        await AssertPaginationLayoutAsync(width);
         Assert.True(await Page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"));
 
         await Page.Locator("[data-exam-overview-close]").ClickAsync();
@@ -247,6 +276,7 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         await Page.Keyboard.PressAsync("Enter");
         await Expect(Page.GetByRole(AriaRole.Textbox)).ToBeVisibleAsync();
         await Expect(Page.Locator("[data-exam-progress]")).ToHaveTextAsync("Question 90/90");
+        await AssertPaginationLayoutAsync(width);
         await SaveAsync(() => Page.GetByRole(AriaRole.Textbox).FillAsync("Saved after browsing questions"));
         await open.ClickAsync();
         var first = navigation.Locator("[data-action='load-question']").First;

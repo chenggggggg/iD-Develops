@@ -4,20 +4,32 @@
 @{
     var questions = Model.QuestionsMetadata?.OrderBy(question => question.QuestionNumber).ToArray() ?? Array.Empty<QuestionMetadata>();
     var index = Array.FindIndex(questions, question => question.QuestionId == Model.CurrentQuestionId);
-    var control = "inline-flex min-h-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-[var(--id-ink)] hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4";
+    var control = "inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation select-none items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white p-2.5 text-sm font-semibold text-[var(--id-ink)] hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-40 lg:px-4";
 }
-<div class="fixed inset-x-0 bottom-0 z-[999] flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--id-border)] bg-white pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] shadow-[0_-2px_14px_rgba(2,7,47,0.06)]" data-exam-pagination data-exam-taking-navigation>
-    <nav class="flex w-full max-w-sm items-center justify-between gap-2" aria-label="@Localizer["QuestionNavigationLabel"]">
-        <button type="button" class="@control" data-exam-previous aria-label="@Localizer["PreviousQuestionLabel"]" disabled="@(index <= 0)">@Localizer["PreviousAction"]</button>
-        <span class="whitespace-nowrap px-1 text-sm font-semibold tabular-nums text-[var(--id-muted)]" role="status" data-exam-progress
+<div class="fixed inset-x-0 bottom-0 z-[999] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1 border-t border-[var(--id-border)] bg-white pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] shadow-[0_-2px_14px_rgba(2,7,47,0.06)] lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)_minmax(0,1fr)]" data-exam-pagination data-exam-taking-navigation>
+    <nav class="flex w-full min-w-0 max-w-sm items-center justify-between justify-self-center gap-1 lg:col-start-2 lg:gap-2" aria-label="@Localizer["QuestionNavigationLabel"]">
+        <button type="button" class="@control" data-exam-previous aria-label="@Localizer["PreviousQuestionLabel"]" title="@Localizer["PreviousQuestionLabel"]" disabled="@(index <= 0)">
+            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+            <span class="hidden lg:inline">@Localizer["PreviousAction"]</span>
+        </button>
+        <span class="whitespace-nowrap text-xs font-semibold tabular-nums text-[var(--id-muted)] lg:text-sm" role="status" data-exam-progress
               data-format="@Localizer["QuestionProgress", "{current}", questions.Length]"
               data-display-format="@Localizer["QuestionLabel", $"{{current}}/{questions.Length}"]"
               aria-label="@Localizer["QuestionProgress", index + 1, questions.Length]">@Localizer["QuestionLabel", $"{index + 1}/{questions.Length}"]</span>
-        <button type="button" class="@control" data-exam-next aria-label="@Localizer["NextQuestionLabel"]" disabled="@(index < 0 || index >= questions.Length - 1)">@Localizer["NextAction"]</button>
+        <button type="button" class="@control" data-exam-next aria-label="@Localizer["NextQuestionLabel"]" title="@Localizer["NextQuestionLabel"]" disabled="@(index < 0 || index >= questions.Length - 1)">
+            <span class="hidden lg:inline">@Localizer["NextAction"]</span>
+            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7" /></svg>
+        </button>
     </nav>
-    <div class="flex w-full items-center justify-between gap-3 sm:w-auto">
-        <button type="button" class="min-h-11 touch-manipulation select-none rounded-lg border-0 bg-transparent px-2 py-2 text-xs font-medium text-[var(--id-muted)] hover:bg-slate-50 hover:text-[var(--id-blue)] active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:opacity-40"
-                data-exam-overview-toggle aria-controls="examQuestionOverview" aria-expanded="false" disabled="@(questions.Length == 0)">@Localizer["AllQuestionsAction"]</button>
-        <button type="button" id="submitExam" class="inline-flex min-h-11 shrink-0 touch-manipulation select-none items-center justify-center rounded-lg border-0 bg-[var(--id-blue)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--id-blue-dark)] active:bg-[var(--id-blue-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-50" disabled="@(questions.Length == 0)">@Localizer["SubmitAction"]</button>
+    <div class="flex shrink-0 items-center justify-self-end gap-1 lg:col-start-3 lg:gap-3">
+        <button type="button" class="inline-flex min-h-11 min-w-11 touch-manipulation select-none items-center justify-center gap-2 rounded-lg border-0 bg-transparent p-2.5 text-xs font-medium text-[var(--id-muted)] hover:bg-slate-50 hover:text-[var(--id-blue)] active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:opacity-40 lg:px-2"
+                data-exam-overview-toggle aria-controls="examQuestionOverview" aria-expanded="false" aria-label="@Localizer["AllQuestionsAction"]" title="@Localizer["AllQuestionsAction"]" disabled="@(questions.Length == 0)">
+            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg>
+            <span class="hidden lg:inline">@Localizer["AllQuestionsAction"]</span>
+        </button>
+        <button type="button" id="submitExam" class="inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation select-none items-center justify-center gap-2 rounded-lg border-0 bg-[var(--id-blue)] p-2.5 text-sm font-semibold text-white hover:bg-[var(--id-blue-dark)] active:bg-[var(--id-blue-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] disabled:cursor-not-allowed disabled:opacity-50 lg:px-5" aria-label="@Localizer["SubmitAction"]" title="@Localizer["SubmitAction"]" disabled="@(questions.Length == 0)">
+            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6" /></svg>
+            <span class="hidden lg:inline">@Localizer["SubmitAction"]</span>
+        </button>
     </div>
 </div>
