@@ -85,13 +85,23 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
                 const rect = selector => document.querySelector(selector).getBoundingClientRect();
                 const header = rect('[data-exam-header]');
                 const context = rect('[data-exam-context]');
-                const media = rect('[data-exam-context-media]');
+                const media = rect('[data-exam-media]');
+                const column = rect('[data-exam-text-column]');
+                const form = rect('#question-form');
+                const headerContent = rect('[data-exam-header] .exam-header-row');
                 const question = rect('[data-exam-question]');
                 const answers = rect('#question-answers');
                 const label = document.querySelector('label[for="question1_A"]');
                 return {
                     clearance: media.top - header.bottom,
-                    questionClearance: question.top - media.bottom,
+                    scenarioGap: question.top - context.bottom,
+                    headerLeftOffset: form.left - headerContent.left,
+                    headerRightOffset: form.right - headerContent.right,
+                    columnWidth: column.width,
+                    mediaWidth: media.width,
+                    mediaGap: media.left - column.right,
+                    columnTopOffset: media.top - column.top,
+                    questionAboveMediaBottom: question.top < media.bottom,
                     answerGap: answers.top - question.bottom,
                     questionOffset: question.left - context.left,
                     answerOffset: answers.left - question.left,
@@ -104,11 +114,21 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
             }
             """);
         Assert.True(metrics.GetProperty("clearance").GetDouble() >= 16, metrics.ToString());
-        Assert.True(metrics.GetProperty("questionClearance").GetDouble() >= 16, metrics.ToString());
+        Assert.InRange(metrics.GetProperty("scenarioGap").GetDouble(), 16, 32);
+        Assert.InRange(Math.Abs(metrics.GetProperty("headerLeftOffset").GetDouble()), 0, 1);
+        Assert.InRange(Math.Abs(metrics.GetProperty("headerRightOffset").GetDouble()), 0, 1);
         Assert.InRange(metrics.GetProperty("answerGap").GetDouble(), 8, 24);
         Assert.InRange(Math.Abs(metrics.GetProperty("questionOffset").GetDouble()), 0, 1);
         Assert.InRange(Math.Abs(metrics.GetProperty("answerOffset").GetDouble()), 0, 1);
-        Assert.InRange(metrics.GetProperty("answerWidth").GetDouble(), 200, 700);
+        Assert.True(metrics.GetProperty("answerWidth").GetDouble() >= 200);
+        Assert.InRange(Math.Abs(metrics.GetProperty("answerWidth").GetDouble() - metrics.GetProperty("columnWidth").GetDouble()), 0, 1);
+        if (width >= 1024)
+        {
+            Assert.InRange(Math.Abs(metrics.GetProperty("columnWidth").GetDouble() - metrics.GetProperty("mediaWidth").GetDouble()), 0, 1);
+            Assert.InRange(metrics.GetProperty("mediaGap").GetDouble(), 24, 40);
+            Assert.InRange(Math.Abs(metrics.GetProperty("columnTopOffset").GetDouble()), 0, 1);
+            Assert.True(metrics.GetProperty("questionAboveMediaBottom").GetBoolean(), metrics.ToString());
+        }
         Assert.True(metrics.GetProperty("choiceHeight").GetDouble() >= 44);
         Assert.Equal("left", metrics.GetProperty("choiceAlignment").GetString());
         Assert.True(metrics.GetProperty("pageWidth").GetDouble() <= metrics.GetProperty("viewportWidth").GetDouble(), metrics.ToString());
@@ -153,9 +173,17 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
         var openAnswer = Page.GetByRole(AriaRole.Textbox, new() { Name = "Explain your choice.", Exact = true });
         await Expect(openAnswer).ToBeVisibleAsync();
         await Expect(Page.Locator("#question-form audio")).ToHaveAttributeAsync("controls", "");
+        var textColumn = (await Page.Locator("[data-exam-text-column]").BoundingBoxAsync())!;
+        var answerBox = (await openAnswer.BoundingBoxAsync())!;
+        Assert.InRange(Math.Abs(answerBox.Width - textColumn.Width), 0, 1);
+        Assert.InRange(answerBox.Height, 100, 160);
+        Assert.Equal("vertical", await openAnswer.EvaluateAsync<string>("input => getComputedStyle(input).resize"));
+        if (width >= 1024)
+            Assert.True((await Page.Locator("#question-form audio").BoundingBoxAsync())!.X >= textColumn.X + textColumn.Width);
         await SaveAsync(() => openAnswer.FillAsync("I can contact my teacher to discuss the next lesson."));
         await GoToQuestionAsync(data.Exam.Questions.Single(question => question.QuestionNumber == 3).Id);
         await Expect(Page.Locator("#question3_true")).ToBeAttachedAsync();
+        await Expect(Page.Locator("[data-exam-media]")).ToHaveCountAsync(0);
         await SaveAsync(() => Page.Locator("label[for='question3_true']").ClickAsync());
         await Expect(Page.Locator("#question3_true")).ToBeCheckedAsync();
         await GoToQuestionAsync(data.Exam.Questions.Single(question => question.QuestionNumber == 1).Id);
@@ -324,13 +352,12 @@ public sealed class ExamTakingLayoutTests : DiagnosticPageTest
             var image = layout.GetProperty("image");
             var context = layout.GetProperty("context");
             var prompt = layout.GetProperty("question");
+            Assert.InRange(prompt.GetProperty("top").GetDouble() - context.GetProperty("bottom").GetDouble(), 16, 32);
             if (width < 1024)
             {
                 Assert.True(image.GetProperty("bottom").GetDouble() <= context.GetProperty("top").GetDouble(), layout.ToString());
                 Assert.True(context.GetProperty("bottom").GetDouble() <= prompt.GetProperty("top").GetDouble(), layout.ToString());
                 Assert.True(image.GetProperty("height").GetDouble() <= height * 0.4 + 1, layout.ToString());
-                if (question.QuestionNumber != 2)
-                    Assert.InRange(prompt.GetProperty("top").GetDouble() - context.GetProperty("bottom").GetDouble(), 16, 32);
             }
             else
             {
