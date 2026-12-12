@@ -91,7 +91,7 @@ public sealed class VerifiedLevelTestResultTests : DiagnosticPageTest
             await Page.GetByLabel("Last name", new() { Exact = true }).FillAsync("Learner");
             await Page.GetByLabel("E-mail", new() { Exact = true }).FillAsync(email);
             await Page.GetByLabel("Password", new() { Exact = true }).FillAsync("Result!Password238aA");
-            await Page.GetByLabel("Confirm password", new() { Exact = true }).FillAsync("Result!Password238aA");
+            await Page.GetByLabel("Confirm Password", new() { Exact = true }).FillAsync("Result!Password238aA");
             await Page.GetByRole(AriaRole.Button, new() { Name = "Register", Exact = true }).ClickAsync();
             await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Confirm registration", Exact = true })).ToBeVisibleAsync();
             await using (var db = LocalTestApplication.CreateDbContext())
