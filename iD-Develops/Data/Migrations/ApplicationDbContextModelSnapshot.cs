@@ -2798,6 +2798,9 @@ namespace iD_Develops.Data.Migrations
                     b.Property<DateTime?>("LastActivityUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("LevelTestResultAccess")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("PurchasedExamEntitlementId")
                         .HasColumnType("integer");
 

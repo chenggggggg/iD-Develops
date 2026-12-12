@@ -13,7 +13,8 @@ public class LevelTestIntroductionModel(
     IExamService examService,
     IExamVersionService examVersionService,
     IRecordService recordService,
-    IStringLocalizer<LevelTestIntroductionModel> localizer) : PageModel
+    IStringLocalizer<LevelTestIntroductionModel> localizer,
+    ISiteAccessPolicy siteAccess) : PageModel
 {
     public sealed record TestOption(string Level, PublishedExamDescriptor? Descriptor, int QuestionCount)
     {
@@ -67,6 +68,7 @@ public class LevelTestIntroductionModel(
         var record = new Record
         {
             UserId = null,
+            LevelTestResultAccess = siteAccess.PublicAccountsEnabled ? LevelTestResultAccess.VerifiedAccount : LevelTestResultAccess.EmailLink,
             ExamId = exam.Id,
             ExamVersionId = descriptor.ExamVersionId,
             StartDateTime = started,

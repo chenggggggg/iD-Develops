@@ -1,0 +1,196 @@
+@model iD_Develops.Pages.Examination.ResultsModel
+@using System.Globalization
+@inject IStringLocalizer<iD_Develops.Pages.Examination.ResultsModel> Localizer
+@inject iD_Develops.Services.IStoragePublicUrlService StoragePublicUrls
+@inject iD_Develops.Services.IApplicationUrlService ApplicationUrls
+@{
+    var culture = CultureInfo.CurrentCulture.Name.ToLowerInvariant();
+    var levelTestUrl = ApplicationUrls.PublicUrl($"/{culture}/level-test");
+    ViewData["Title"] = Localizer["Title"];
+    var primaryButton = "border-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--id-blue)] px-5 py-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-[var(--id-blue-dark)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)]";
+    var secondaryButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[var(--id-ink)] no-underline transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)]";
+    var richText = "min-w-0 [overflow-wrap:anywhere] text-base leading-7 text-[var(--id-ink)] [&_img]:h-auto [&_img]:max-w-full [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-[var(--id-blue)] [&_a]:underline";
+}
+
+<section class="mx-auto w-full max-w-6xl px-4 py-8 [overflow-wrap:anywhere] text-[var(--id-ink)] sm:px-6 sm:py-16" data-exam-result>
+    @if (Model.AccountAccessState is { } access && !Model.IsInvalidResult)
+    {
+        <div class="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 sm:p-10" data-result-account-gate>
+            <h1 class="m-0 text-3xl font-semibold tracking-tight">@Localizer[access == iD_Develops.Services.LevelTestResultAccessState.Claim ? "ClaimTitle" : "AccountRequiredTitle"]</h1>
+            <p class="m-0 mt-4 text-base leading-7 text-[var(--id-muted)]">@Localizer[access switch
+                {
+                    iD_Develops.Services.LevelTestResultAccessState.Claim => "ClaimDescription",
+                    iD_Develops.Services.LevelTestResultAccessState.ConfirmEmail => "ConfirmEmailDescription",
+                    iD_Develops.Services.LevelTestResultAccessState.AccountsUnavailable => "AccountsUnavailableDescription",
+                    _ => "WrongAccountDescription"
+                }]</p>
+            @if (access == iD_Develops.Services.LevelTestResultAccessState.Claim)
+            {
+                <form method="post" asp-page-handler="Claim" class="mt-6" data-submit-feedback>
+                    <input type="hidden" asp-for="RecordId" />
+                    <input type="hidden" asp-for="Token" />
+                    <button type="submit" class="@primaryButton">@Localizer["ClaimAction"]</button>
+                </form>
+            }
+            else if (access != iD_Develops.Services.LevelTestResultAccessState.AccountsUnavailable && User.Identity?.IsAuthenticated == true)
+            {
+                <form method="post" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Model.ResultReturnPath" class="mt-6" data-submit-feedback><button type="submit" class="@secondaryButton">@Localizer["SwitchAccountAction"]</button></form>
+            }
+        </div>
+    }
+    else if (Model.IsInvalidResult || Model.Summary == null)
+    {
+        <div class="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center sm:p-10" data-result-unavailable>
+            <p class="m-0 text-xs font-semibold uppercase tracking-widest text-[var(--id-blue)]">@Localizer["UnavailableEyebrow"]</p>
+            <h1 class="m-0 mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">@Localizer["UnavailableTitle"]</h1>
+            <p class="m-0 mt-4 text-base leading-7 text-[var(--id-muted)]">@Localizer["UnavailableDescription"]</p>
+            <div class="mt-8 flex flex-wrap justify-center gap-3">
+                <a class="@primaryButton" href="@levelTestUrl">@Localizer["TakeLevelTestButton"]</a>
+                <a class="@secondaryButton" href="@ApplicationUrls.PublicUrl($"/{culture}/contact")">@Localizer["ContactButton"]</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <header class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+            <div class="min-w-0">
+                <p class="m-0 text-xs font-semibold uppercase tracking-widest text-[var(--id-blue)]">@Localizer["ResultEyebrow"]</p>
+                <h1 class="m-0 mt-3 break-words text-3xl font-semibold leading-tight tracking-tight sm:text-4xl" data-result-exam-name>@Model.Summary.ExamName</h1>
+                <p class="m-0 mt-4 text-sm text-[var(--id-muted)]" data-result-version>
+                    @(Model.ExamVersionNumber.HasValue ? Localizer["VersionFormat", Model.ExamVersionNumber.Value] : Localizer["VersionNotRecorded"])
+                    <span aria-hidden="true"> &middot; </span>
+                    @Localizer["TimeLimitLabel"]: @(Model.TimeLimitSeconds is > 0 ? iD_Develops.Utilities.ExamDuration.Format(Model.TimeLimitSeconds.Value) : Localizer["NoTimeLimit"].Value)
+                </p>
+                @if (!string.IsNullOrWhiteSpace(Model.CourseAdviceText))
+                {
+                    <p class="m-0 mt-6 max-w-2xl text-base leading-7 text-[var(--id-ink)]" data-result-course-advice>
+                        @Model.CourseAdviceText
+                        @if (Model.CourseAdviceRequiresContact)
+                        {
+                            <text> </text><a class="text-[var(--id-blue)] underline underline-offset-2 hover:text-[var(--id-blue-dark)]" href="mailto:info@id-develops.com">info@id-develops.com</a>
+                        }
+                    </p>
+                }
+                <p class="m-0 mt-6 max-w-2xl text-base leading-7 text-[var(--id-muted)]" data-result-review-advice>@Model.Summary.AdviceText</p>
+                <div class="mt-6 grid gap-3 sm:flex sm:flex-wrap">
+                    <a class="@primaryButton" href="#question-review">@Localizer["ReviewAnswersAction"] <span aria-hidden="true">&darr;</span></a>
+                    <a class="@secondaryButton" href="https://koalendar.com/e/test-results-options" target="_blank" rel="noopener noreferrer">@Localizer["AdviceCallButton"] <span aria-hidden="true">&nearr;</span></a>
+                </div>
+            </div>
+            <section class="min-w-0 rounded-2xl border border-[var(--id-border)] bg-[var(--id-blue-soft)] p-6 sm:p-8" aria-label="@Localizer["ScoreLabel"]">
+                <p class="m-0 text-sm font-medium text-[var(--id-muted)]">@Localizer["ScoreLabel"]</p>
+                <p class="m-0 mt-2 text-6xl font-semibold tracking-tight tabular-nums text-[var(--id-blue)]" data-result-percentage>@Model.Summary.ScorePercentage%</p>
+                <p class="m-0 mt-3 text-sm tabular-nums text-[var(--id-muted)]">@Localizer["PointsFormat", Model.Summary.Score.ToString("0.##"), Model.Summary.MaxScore.ToString("0.##")]</p>
+                <div class="mt-6 border-t border-[var(--id-border)] pt-5">
+                    <p class="m-0 text-sm text-[var(--id-muted)]" data-result-grade-label>@Model.Summary.GradeLabel</p>
+                    <p class="m-0 mt-1 break-words text-2xl font-semibold" data-result-grade>@Model.Summary.GradeValue</p>
+                </div>
+            </section>
+        </header>
+
+        <dl class="m-0 mt-10 grid grid-cols-2 gap-x-6 gap-y-6 border-y border-slate-200 py-6 sm:grid-cols-4">
+            <div><dt class="m-0 text-sm text-[var(--id-muted)]">@Localizer["QuestionCountLabel"]</dt><dd class="m-0 mt-2 text-lg font-semibold tabular-nums">@Model.Summary.TotalQuestions</dd></div>
+            <div><dt class="m-0 text-sm text-[var(--id-muted)]">@Localizer["CorrectAnswersLabel"]</dt><dd class="m-0 mt-2 text-lg font-semibold tabular-nums">@Model.Summary.CorrectAnswers / @Model.Summary.TotalQuestions</dd></div>
+            <div><dt class="m-0 text-sm text-[var(--id-muted)]">@Localizer["UnansweredLabel"]</dt><dd class="m-0 mt-2 text-lg font-semibold tabular-nums" data-result-unanswered>@Model.UnansweredCount</dd></div>
+            <div><dt class="m-0 text-sm text-[var(--id-muted)]">@Localizer["CompletedLabel"]</dt><dd class="m-0 mt-2 text-lg font-semibold"><time datetime="@((Model.Summary.EndDateTime ?? Model.Summary.StartDateTime).ToString("O"))">@((Model.Summary.EndDateTime ?? Model.Summary.StartDateTime).ToString("dd MMM yyyy"))</time></dd></div>
+        </dl>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Summary.CompletionText))
+        {
+            <section class="mt-10 rounded-xl border border-slate-200 bg-white p-6 sm:p-8" aria-labelledby="result-feedback-heading">
+                <h2 id="result-feedback-heading" class="m-0 text-xl font-semibold">@Model.Summary.AdviceTitle</h2>
+                <div class="@richText mt-4" data-result-feedback>@Html.Raw(Model.Summary.CompletionText)</div>
+            </section>
+        }
+
+        <section id="question-review" class="mt-12 scroll-mt-24" aria-labelledby="question-review-heading">
+            <p class="m-0 text-xs font-semibold uppercase tracking-widest text-[var(--id-blue)]">@Localizer["QuestionReviewEyebrow"]</p>
+            <h2 id="question-review-heading" class="m-0 mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">@Localizer["QuestionReviewTitle"]</h2>
+            @if (Model.Questions.Count == 0)
+            {
+                <p class="m-0 mt-6 rounded-xl border border-dashed border-slate-300 p-6 text-sm text-[var(--id-muted)]">@Localizer["NoQuestionsMessage"]</p>
+            }
+            <div class="mt-6 grid min-w-0 gap-3">
+                @foreach (var question in Model.Questions)
+                {
+                    var badge = question.IsCorrect ? "bg-emerald-50 text-emerald-800" : question.AwardedScore > 0 ? "bg-amber-50 text-amber-900" : question.IsAnswered ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-600";
+                    <details class="group min-w-0 rounded-xl border border-slate-200 bg-white" open="@(question == Model.Questions[0])" data-question-number="@question.QuestionNumber">
+                        <summary class="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--id-blue)] sm:px-6 [&::-webkit-details-marker]:hidden">
+                            <span class="min-w-0 font-semibold">@Localizer["QuestionFormat", question.QuestionNumber]</span>
+                            <span class="ml-auto flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                                <span class="text-xs tabular-nums text-[var(--id-muted)]" data-question-points>@Localizer["PointsFormat", question.AwardedScore.ToString("0.##"), question.MaximumScore.ToString("0.##")]</span>
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold @badge" data-question-result>@question.ResultLabel</span>
+                            </span>
+                            <span class="text-[var(--id-muted)] group-open:rotate-180" aria-hidden="true">&#8964;</span>
+                        </summary>
+                        <div class="flex min-w-0 flex-col gap-6 border-t border-slate-100 px-4 py-6 sm:px-6">
+                            @if (!string.IsNullOrWhiteSpace(question.ScenarioHtml))
+                            {
+                                <div class="@richText">@Html.Raw(question.ScenarioHtml)</div>
+                            }
+                            <div class="@richText font-medium">@Html.Raw(question.QuestionHtml)</div>
+                            @if (!string.IsNullOrWhiteSpace(question.ImageReference))
+                            {
+                                <img class="max-h-80 max-w-full self-start rounded-lg object-contain" src="@StoragePublicUrls.ResolvePublicUrl(question.ImageReference.Trim().TrimStart('/'))" alt="@Localizer["QuestionImageAlt"]" loading="lazy" />
+                            }
+                            @if (!string.IsNullOrWhiteSpace(question.AudioReference))
+                            {
+                                <audio class="w-full min-w-0" src="@StoragePublicUrls.ResolvePublicUrl(question.AudioReference.Trim().TrimStart('/'))" controls preload="none" aria-label="@Localizer["QuestionAudioLabel"]"></audio>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(question.HelpHtml))
+                            {
+                                <div class="@richText rounded-lg bg-slate-50 p-4">@Html.Raw(question.HelpHtml)</div>
+                            }
+                            @if (question.MultipleChoiceOptions.Count > 0)
+                            {
+                                <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+                                    @foreach (var option in question.MultipleChoiceOptions)
+                                    {
+                                        var optionClass = option.IsCorrect ? "border-emerald-200 bg-emerald-50" : option.IsSelected ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-slate-50";
+                                        <li class="min-w-0 rounded-lg border p-4 @optionClass">
+                                            <p class="m-0 break-words text-sm leading-6"><span class="mr-2 font-bold">@option.Key.</span>@option.Text</p>
+                                            @if (option.IsSelected)
+                                            {
+                                                <p class="m-0 mt-2 text-xs font-semibold">@Localizer["YourAnswerLabel"]</p>
+                                            }
+                                            @if (option.IsCorrect)
+                                            {
+                                                <p class="m-0 mt-2 text-xs font-semibold text-emerald-800">@Localizer["CorrectAnswerLabel"]</p>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                                @if (!question.IsAnswered)
+                                {
+                                    <p class="m-0 text-sm text-[var(--id-muted)]">@Localizer["NoAnswerSubmitted"]</p>
+                                }
+                            }
+                            else
+                            {
+                                <dl class="m-0 grid min-w-0 gap-3 sm:grid-cols-2">
+                                    <div class="min-w-0 rounded-lg bg-slate-50 p-4"><dt class="m-0 text-xs font-semibold text-[var(--id-muted)]">@Localizer["YourAnswerLabel"]</dt><dd class="m-0 mt-2 break-words whitespace-pre-line text-sm leading-6">@question.SubmittedAnswer</dd></div>
+                                    <div class="min-w-0 rounded-lg bg-emerald-50 p-4"><dt class="m-0 text-xs font-semibold text-emerald-800">@Localizer["CorrectAnswerLabel"]</dt><dd class="m-0 mt-2 break-words whitespace-pre-line text-sm leading-6">@question.CorrectAnswer</dd></div>
+                                </dl>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(question.FeedbackHtml))
+                            {
+                                <section><h3 class="m-0 text-sm font-semibold">@Localizer["FeedbackLabel"]</h3><div class="@richText mt-2">@Html.Raw(question.FeedbackHtml)</div></section>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(question.FunFactHtml))
+                            {
+                                <section><h3 class="m-0 text-sm font-semibold">@Localizer["ExtraNoteLabel"]</h3><div class="@richText mt-2">@Html.Raw(question.FunFactHtml)</div></section>
+                            }
+                        </div>
+                    </details>
+                }
+            </div>
+        </section>
+        <div class="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6">
+            @if (Model.ExamVersionNumber.HasValue)
+            {
+                <p class="m-0 max-w-xl text-sm leading-6 text-[var(--id-muted)]">@Localizer["HistoricalResultNote"]</p>
+            }
+            <a class="@secondaryButton" href="@ApplicationUrls.PublicUrl($"/{culture}/pricing")">@Localizer["PricingButton"] <span aria-hidden="true">&rarr;</span></a>
+        </div>
+    }
+</section>

@@ -186,7 +186,7 @@ public sealed class ExamResultPresentationTests : DiagnosticPageTest
         Assert.Equal("no-referrer", response.Headers["referrer-policy"]);
     }
 
-    private sealed class ResultFixture(ApplicationDbContext db) : IAsyncDisposable
+    internal sealed class ResultFixture(ApplicationDbContext db) : IAsyncDisposable
     {
         public ApplicationDbContext Db => db;
         public Exam Exam { get; private set; } = null!;
@@ -302,14 +302,14 @@ public sealed class ExamResultPresentationTests : DiagnosticPageTest
         public string CompletionUrl(string culture)
             => $"{LocalTestApplication.PublicBaseUrl}/{culture}/examination/completed/{Record.Id}";
 
-        public string ResultsUrl(string culture, Guid? requestedRecordId = null)
+        public string ResultsUrl(string culture, Guid? requestedRecordId = null, string email = "result-learner@example.test")
         {
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(LocalTestApplication.DatabaseConnectionString));
             services.AddDataProtection().SetApplicationName("iD-Develops").PersistKeysToDbContext<ApplicationDbContext>();
             using var provider = services.BuildServiceProvider();
-            var token = ResultsModel.CreatePublicResultToken(provider.GetRequiredService<IDataProtectionProvider>(), Record.Id, "result-learner@example.test");
+            var token = ResultsModel.CreatePublicResultToken(provider.GetRequiredService<IDataProtectionProvider>(), Record.Id, email);
             return $"{LocalTestApplication.PublicBaseUrl}/{culture}/examination/results/{requestedRecordId ?? Record.Id}?token={Uri.EscapeDataString(token)}";
         }
 

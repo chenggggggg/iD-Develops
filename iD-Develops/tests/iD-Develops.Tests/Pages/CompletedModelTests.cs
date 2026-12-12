@@ -271,7 +271,7 @@ public sealed class CompletedModelTests
     }
 
     [Fact]
-    public async Task OnGetClaimLevelTestResultAsync_ConfirmedUser_AttachesRecord()
+    public async Task OnGetClaimLevelTestResultAsync_CannotAttachARecordThroughAnUnauthenticatedGet()
     {
         using var factory = new SqliteTestDbFactory();
         await using var db = factory.CreateDbContext();
@@ -287,11 +287,10 @@ public sealed class CompletedModelTests
 
         var result = await model.OnGetClaimLevelTestResultAsync(record.Id, token);
 
-        var redirect = Assert.IsType<RedirectResult>(result);
-        Assert.Equal($"https://portal.localhost:5001/exams/results/{record.Id:D}", redirect.Url);
+        Assert.IsType<NotFoundResult>(result);
 
         var updatedRecord = await db.Records.SingleAsync(r => r.Id == record.Id);
-        Assert.Equal(user.Id, updatedRecord.UserId);
+        Assert.Null(updatedRecord.UserId);
     }
 
     [Theory]
@@ -615,7 +614,9 @@ public sealed class CompletedModelTests
 
         public ResultsModel CreateResultsModel(Guid recordId, IExamVersionService? versionService = null)
             => new(_db, versionService ?? _examVersionService, _participantAnswerService, _examEvaluationService,
-                _dataProtectionProvider, new ResultsTestLocalizer())
+                _dataProtectionProvider, new ResultsTestLocalizer(),
+                new LevelTestResultAccessService(_db, _dataProtectionProvider, new SiteAccessPolicy(Options.Create(new SiteAccessOptions()))),
+                new ApplicationUrlService(Options.Create(new ApplicationUrlOptions { PublicBaseUrl = "https://localhost:5001", PortalBaseUrl = "https://portal.localhost:5001" })))
             {
                 RecordId = recordId,
                 Token = ResultsModel.CreatePublicResultToken(_dataProtectionProvider, recordId, "learner@example.test"),

@@ -1,6 +1,6 @@
 # Planned PR backlog
 
-Updated: 2026-12-08
+Updated: 2026-12-12
 
 This is the combined planning backlog from the staging review and owner meeting.
 B01-B47 are planning IDs, not GitHub PR numbers. Priority levels are:
@@ -1085,6 +1085,21 @@ and live acceptance remain pending the owner's infrastructure setup and activati
 
 ## B28 - P1 - Verified account-linked level-test results for Full launch
 
+Status: implementation resumed on `feature/verified-level-test-results`, 2026-12-12,
+after B35 merged. New anonymous Full attempts store VerifiedAccount access; Marketing
+and all pre-migration attempts retain EmailLink access. Policy is frozen at start.
+An existing Full attempt keeps account protection if Marketing is enabled: the public
+page explains that account access is temporarily unavailable, without enabling customer
+login/registration or revealing answers. Re-enabling Full restores its account flow.
+The verified recipient claims through an antiforgery-protected POST; an atomic update
+prevents another account from taking over. Result markup and immutable evaluation are
+shared across public and Portal surfaces. The old unauthenticated GET claim is retired.
+Local verification: Release solution build, full formatting verification, all 815
+unit/integration tests, 80 deployment-policy checks, and migration/model parity passed.
+Application-backed Full/Marketing E2E coverage is included for CI; no local watcher is
+running. No production configuration or data was changed.
+
+
 **Estimated size: Medium-Large.** Required before production enables the completed Full experience.
 
 - Keep test-taking available before registration. Full-mode result viewing requires sign-in
@@ -1284,13 +1299,13 @@ available. Original local settings were restored and the existing watcher is in 
 
 **Estimated size: Small-Medium.** Focused follow-up to completed B08; reuse its existing
 button and Portal content-panel progress conventions.
-Status: implemented locally on `fix/product-loading-feedback`, 2026-12-12, after the user resumed this previously deferred item.
+Status: merged in [PR #89](https://github.com/chenggggggg/iD-Develops/pull/89), 2026-12-12. Full and Marketing CI passed; staging deployment completed and `/health/version` confirmed `f4febc6648a41e8059ff3e53423d268fd1662455`.
 Reuses B08 grouped submit feedback and Portal navigation progress. Product creation is
 protected by a staff-scoped request key and an additive nullable unique-index migration.
 Local build, 799 unit tests, 25 isolated browser regressions, and 80 deployment-policy
 checks passed. Application-backed Full/Marketing coverage is added to CI; the local
-application/watcher is stopped. Commit/push and merging after successful CI were authorized
-on 2026-12-12; the application-backed checks must pass before merge.
+application/watcher is stopped. Application-backed tests subsequently passed in both CI
+modes before merge, and the main-branch workflow successfully deployed staging.
 
 Reported on Portal > Products (`/products`): Create product and opening a selected
 product give no visible loading feedback. Repeated clicks created eight products while

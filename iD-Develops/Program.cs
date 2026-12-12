@@ -390,6 +390,7 @@ builder.Services.AddScoped<IZoomAttendanceService, ZoomAttendanceService>();
 builder.Services.AddScoped<IPurchasedCreditService, PurchasedCreditService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IExamAttemptService, ExamAttemptService>();
+builder.Services.AddScoped<LevelTestResultAccessService>();
 builder.Services.AddScoped<IExamAttemptStateService, ExamAttemptStateService>();
 builder.Services.AddScoped<IExamTakeFlowService, ExamTakeFlowService>();
 builder.Services.AddScoped<IExamEditFlowService, ExamEditFlowService>();

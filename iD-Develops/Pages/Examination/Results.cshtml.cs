@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using iD_Develops.Data;
 using iD_Develops.Enums;
 using iD_Develops.Models;
@@ -14,10 +13,13 @@ using Microsoft.Extensions.Localization;
 
 namespace iD_Develops.Pages.Examination
 {
+    [ValidateAntiForgeryToken]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public class ResultsModel : PageModel
     {
-        private const string PublicResultPurpose = "LevelTestPublicResult:v1";
+        protected virtual bool IsPortalResult => false;
+        public LevelTestResultAccessState? AccountAccessState { get; private set; }
+        public string ResultReturnPath => $"/exams/level-test-results/{RecordId:D}" + (string.IsNullOrWhiteSpace(Token) ? string.Empty : QueryString.Create("token", Token).ToString());
 
         public sealed record ResultSummaryViewModel(
             Guid RecordId,
@@ -78,7 +80,8 @@ namespace iD_Develops.Pages.Examination
         private readonly IExamVersionService _examVersionService;
         private readonly IParticipantAnswerService _participantAnswerService;
         private readonly IExamEvaluationService _examEvaluationService;
-        private readonly IDataProtector _publicResultProtector;
+        private readonly LevelTestResultAccessService _resultAccess;
+        private readonly IApplicationUrlService _applicationUrls;
         private readonly IStringLocalizer<ResultsModel> _localizer;
 
         public ResultsModel(
@@ -87,13 +90,16 @@ namespace iD_Develops.Pages.Examination
             IParticipantAnswerService participantAnswerService,
             IExamEvaluationService examEvaluationService,
             IDataProtectionProvider dataProtectionProvider,
-            IStringLocalizer<ResultsModel> localizer)
+            IStringLocalizer<ResultsModel> localizer,
+            LevelTestResultAccessService resultAccess,
+            IApplicationUrlService applicationUrls)
         {
             _dbContext = dbContext;
             _examVersionService = examVersionService;
             _participantAnswerService = participantAnswerService;
             _examEvaluationService = examEvaluationService;
-            _publicResultProtector = dataProtectionProvider.CreateProtector(PublicResultPurpose);
+            _resultAccess = resultAccess;
+            _applicationUrls = applicationUrls;
             _localizer = localizer;
         }
 
@@ -104,7 +110,7 @@ namespace iD_Develops.Pages.Examination
             ViewData["Title"] = _localizer["Title"];
             ViewData["BodyClass"] = "public-result-page";
 
-            if (RecordId == Guid.Empty || string.IsNullOrWhiteSpace(Token) || !IsValidPublicResultToken(RecordId, Token))
+            if (RecordId == Guid.Empty)
             {
                 IsInvalidResult = true;
                 return Page();
@@ -119,6 +125,19 @@ namespace iD_Develops.Pages.Examination
             if (!await IsDisplayableLevelTestRecordAsync(record))
             {
                 IsInvalidResult = true;
+                return Page();
+            }
+
+            if (record!.LevelTestResultAccess == LevelTestResultAccess.VerifiedAccount && !IsPortalResult && _resultAccess.AccountsEnabled)
+            {
+                if (_resultAccess.Recipient(RecordId, Token) == null) { IsInvalidResult = true; return Page(); }
+                return Redirect(_applicationUrls.PortalUrl(ResultReturnPath));
+            }
+            var access = await _resultAccess.ResolveAsync(record, User, Token, cancellationToken);
+            if (access != LevelTestResultAccessState.Allowed)
+            {
+                IsInvalidResult = access == LevelTestResultAccessState.Unavailable;
+                AccountAccessState = access;
                 return Page();
             }
 
@@ -152,10 +171,18 @@ namespace iD_Develops.Pages.Examination
         }
 
         public static string CreatePublicResultToken(IDataProtectionProvider dataProtectionProvider, Guid recordId, string email)
+            => LevelTestResultAccessService.CreateToken(dataProtectionProvider, recordId, email);
+
+        public async Task<IActionResult> OnPostClaimAsync(CancellationToken cancellationToken)
         {
-            var protector = dataProtectionProvider.CreateProtector(PublicResultPurpose);
-            var payload = $"{recordId:N}|{email.Trim().ToLowerInvariant()}";
-            return WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(protector.Protect(payload)));
+            Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+            if (!IsPortalResult) return BadRequest();
+            var record = await _dbContext.Records.AsNoTracking().Include(item => item.Exam).Include(item => item.ExamVersion)
+                .SingleOrDefaultAsync(item => item.Id == RecordId && !item.IsDeleted, cancellationToken);
+            if (!await IsDisplayableLevelTestRecordAsync(record)) return NotFound();
+            if (!await _resultAccess.ClaimAsync(record!, User, Token, cancellationToken)) return await OnGetAsync(cancellationToken);
+            return RedirectToPage(new { recordId = RecordId });
         }
 
         private ResultSummaryViewModel BuildSummary(iD_Develops.Models.Record record, Exam exam, double score, double maxScore, int correctCount, int totalQuestions)
@@ -207,21 +234,6 @@ namespace iD_Develops.Pages.Examination
                 question.AudioReference,
                 participantAnswer?.AwardedScore ?? 0,
                 ResolveQuestionScore(question));
-        }
-
-        private bool IsValidPublicResultToken(Guid recordId, string token)
-        {
-            try
-            {
-                var protectedPayload = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token));
-                var payload = _publicResultProtector.Unprotect(protectedPayload);
-                var parts = payload.Split('|', 2, StringSplitOptions.TrimEntries);
-                return parts.Length == 2 && Guid.TryParseExact(parts[0], "N", out var tokenRecordId) && tokenRecordId == recordId;
-            }
-            catch
-            {
-                return false;
-            }
         }
 
         private async Task<bool> IsDisplayableLevelTestRecordAsync(iD_Develops.Models.Record? record)

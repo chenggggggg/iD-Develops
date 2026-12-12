@@ -57,4 +57,12 @@
   <data name="CourseAdviceReady" xml:space="preserve"><value>You're definitely {0}. You can start the DIY-course {1} without any problems.</value></data>
   <data name="CourseAdvicePractice" xml:space="preserve"><value>You're good to go with the {1} DIY-course, although you'll have to do all the exercises.</value></data>
   <data name="CourseAdviceContact" xml:space="preserve"><value>You're below {0}. If you'd still like to try the {1} DIY-course, please contact us first for some advice at</value></data>
+  <data name="ClaimTitle" xml:space="preserve"><value>Save your result to your account</value></data>
+  <data name="AccountRequiredTitle" xml:space="preserve"><value>Your result is protected</value></data>
+  <data name="ClaimDescription" xml:space="preserve"><value>Save this result to the verified account you are signed in to. You can then review your answers from your account.</value></data>
+  <data name="ConfirmEmailDescription" xml:space="preserve"><value>Confirm your account email, then open this result link again.</value></data>
+  <data name="AccountsUnavailableDescription" xml:space="preserve"><value>This result requires a verified account. Account access is temporarily unavailable. Keep your email link and try again when account access is available.</value></data>
+  <data name="WrongAccountDescription" xml:space="preserve"><value>Sign in with the verified email address that received this result link. This result can only be saved to that account.</value></data>
+  <data name="ClaimAction" xml:space="preserve"><value>Save and view my result</value></data>
+  <data name="SwitchAccountAction" xml:space="preserve"><value>Sign out to switch accounts</value></data>
 </root>
