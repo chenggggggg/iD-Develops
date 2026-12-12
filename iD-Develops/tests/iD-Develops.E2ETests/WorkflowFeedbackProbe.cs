@@ -95,9 +95,15 @@ internal static class WorkflowFeedbackProbe
                 form.addEventListener('formdata', () => setTimeout(() => {
                     const duplicate = new SubmitEvent('submit', {bubbles:true, cancelable:true});
                     const duplicatePrevented = !form.dispatchEvent(duplicate);
+                    const group = form.closest('[data-submit-feedback-group]');
+                    const sibling = group ? Array.from(group.querySelectorAll('form')).find(candidate => candidate !== form) : null;
+                    const siblingPrevented = sibling ? !sibling.dispatchEvent(new SubmitEvent('submit', {bubbles:true,cancelable:true})) : null;
+                    const groupDisabled = group ? Array.from(group.querySelectorAll('button')).every(button => button.disabled) : null;
                     const button = form.querySelector('button[type=submit][aria-busy=true]');
                     const spinners = Array.from(button?.querySelectorAll('[aria-hidden=true]') || []).filter(element => element.getBoundingClientRect().width > 0 && (element.classList.contains('animate-spin') || element.classList.contains('motion-safe:animate-spin')));
                     window.recordSubmissionFeedback({
+                        groupDisabled,
+                        siblingPrevented,
                         busy: form.getAttribute('aria-busy'),
                         disabled: form.querySelector('button[type=submit]').disabled,
                         pendingVisible: form.querySelector('[data-submit-pending]') ? !form.querySelector('[data-submit-pending]').hidden : spinners.length > 0,

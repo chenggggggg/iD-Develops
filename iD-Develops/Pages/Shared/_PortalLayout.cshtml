@@ -4,6 +4,7 @@
 @inject iD_Develops.Services.IApplicationUrlService ApplicationUrls
 @{
     var title = ViewData["Title"]?.ToString() ?? "Portal";
+    ViewData["PortalWorkflowFeedback"] = true;
     var portalUser = User.Identity?.IsAuthenticated == true
         ? await UserManager.GetUserAsync(User)
         : null;

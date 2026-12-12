@@ -1,4 +1,7 @@
+using iD_Develops.Data;
 using iD_Develops.Enums;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 using iD_Develops.Models;
 using iD_Develops.Pages.Portal.Admin.Products;
 using iD_Develops.Services;
@@ -56,7 +59,7 @@ public sealed class ProductAdminTabTests
         dbContext.CatalogProducts.Add(product);
         await dbContext.SaveChangesAsync();
 
-        var model = CreateModel(new CatalogProductService(dbContext));
+        var model = CreateModel(new CatalogProductService(dbContext), dbContext);
         var archiveResult = Assert.IsType<RedirectToPageResult>(
             await model.OnPostArchiveAsync(product.Id, "booking", CancellationToken.None));
 
@@ -76,6 +79,47 @@ public sealed class ProductAdminTabTests
             (await dbContext.CatalogProducts.SingleAsync(item => item.Id == product.Id)).Status);
     }
 
+    [Theory]
+    [InlineData("standard", "PortalProductEdit")]
+    [InlineData("free-download", "PortalFreeDownloadsEdit")]
+    public async Task CreationReplayKeepsTheFirstProductAndItsEditorDestination(string template, string route)
+    {
+        using var factory = new SqliteTestDbFactory();
+        await using var db = factory.CreateDbContext();
+        var model = CreateModel(new CatalogProductService(db), db);
+        var request = Guid.NewGuid();
+        var first = Assert.IsType<RedirectToRouteResult>(await model.OnPostCreateAsync(template, request, CancellationToken.None));
+        var replay = Assert.IsType<RedirectToRouteResult>(await model.OnPostCreateAsync("booking", request, CancellationToken.None));
+        Assert.Equal(route, first.RouteName);
+        Assert.Equal(route, replay.RouteName);
+        Assert.Equal(1, await db.CatalogProducts.CountAsync());
+    }
+
+    [Fact]
+    public async Task GetReusesAFailedCreationIntentAndKeepsTheSelectedTab()
+    {
+        using var factory = new SqliteTestDbFactory();
+        await using var db = factory.CreateDbContext();
+        var model = CreateModel(new CatalogProductService(db), db);
+        var request = Guid.NewGuid();
+        model.TempData["ProductCreationRetryId"] = request.ToString();
+        await model.OnGetAsync("booking", CancellationToken.None);
+        Assert.Equal(request, model.CreationRequestId);
+        Assert.Equal("booking", model.ActiveTabKey);
+    }
+
+    [Fact]
+    public async Task CreationRequiresAnIdentifiedStaffAccountAndARequestId()
+    {
+        using var factory = new SqliteTestDbFactory();
+        await using var db = factory.CreateDbContext();
+        var model = CreateModel(new CatalogProductService(db), db);
+        Assert.IsType<RedirectToPageResult>(await model.OnPostCreateAsync("standard", Guid.Empty, CancellationToken.None));
+        model.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+        Assert.IsType<ForbidResult>(await model.OnPostCreateAsync("standard", Guid.NewGuid(), CancellationToken.None));
+        Assert.Equal(0, await db.CatalogProducts.CountAsync());
+    }
+
     private static CatalogProduct Product(int id, CatalogProductType type, CatalogProductStatus status)
         => new()
         {
@@ -86,11 +130,18 @@ public sealed class ProductAdminTabTests
             Status = status
         };
 
-    private static IndexModel CreateModel(ICatalogProductService service)
-        => new(service, new CatalogProductTemplateService())
+    private static IndexModel CreateModel(ICatalogProductService service, ApplicationDbContext db)
+    {
+        var context = new DefaultHttpContext
         {
-            TempData = new TempDataDictionary(new DefaultHttpContext(), new TestTempDataProvider())
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "test-admin")], "test"))
         };
+        return new(service, new CatalogProductTemplateService(), new CatalogProductCreationService(db, service))
+        {
+            PageContext = new PageContext { HttpContext = context },
+            TempData = new TempDataDictionary(context, new TestTempDataProvider())
+        };
+    }
 
     private sealed class TestTempDataProvider : ITempDataProvider
     {

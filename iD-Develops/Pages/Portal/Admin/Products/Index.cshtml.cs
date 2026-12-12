@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using iD_Develops.Utilities;
+using System.Security.Claims;
 
 namespace iD_Develops.Pages.Portal.Admin.Products
 {
@@ -13,30 +14,43 @@ namespace iD_Develops.Pages.Portal.Admin.Products
     {
         private readonly ICatalogProductService _catalogProductService;
         private readonly ICatalogProductTemplateService _catalogProductTemplateService;
+        private readonly CatalogProductCreationService _productCreation;
 
         public IndexModel(
             ICatalogProductService catalogProductService,
-            ICatalogProductTemplateService catalogProductTemplateService)
+            ICatalogProductTemplateService catalogProductTemplateService,
+            CatalogProductCreationService productCreation)
         {
             _catalogProductService = catalogProductService;
             _catalogProductTemplateService = catalogProductTemplateService;
+            _productCreation = productCreation;
         }
 
         public List<Models.CatalogProduct> Products { get; private set; } = new();
         public IReadOnlyList<ProductAdminTab> ProductTabs { get; private set; } = [];
         public string ActiveTabKey { get; private set; } = ProductAdminTab.AllKey;
         public IReadOnlyList<CatalogProductTemplateSummary> Templates { get; private set; } = [];
+        public Guid CreationRequestId { get; private set; } = Guid.NewGuid();
 
         public async Task OnGetAsync(string? tab, CancellationToken ct)
         {
+            if (Guid.TryParse(TempData["ProductCreationRetryId"] as string, out var retryId) && retryId != Guid.Empty)
+                CreationRequestId = retryId;
             Products = await _catalogProductService.GetAdminProductsAsync(ct);
             ProductTabs = BuildProductTabs(Products);
             ActiveTabKey = NormalizeTabKey(tab);
             Templates = _catalogProductTemplateService.GetTemplates();
         }
 
-        public async Task<IActionResult> OnPostCreateAsync(string? templateKey, CancellationToken ct)
+        public async Task<IActionResult> OnPostCreateAsync(string? templateKey, Guid creationRequestId, CancellationToken ct)
         {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId)) return Forbid();
+            if (creationRequestId == Guid.Empty)
+            {
+                TempData["StatusMessage"] = "Please choose a template again to create the product.";
+                return RedirectToPage();
+            }
             var product = _catalogProductTemplateService.CreateProduct(templateKey);
             if (product == null)
             {
@@ -46,7 +60,7 @@ namespace iD_Develops.Pages.Portal.Admin.Products
 
             try
             {
-                product = await _catalogProductService.CreateProductAsync(product, ct);
+                product = await _productCreation.CreateAsync(product, userId, creationRequestId, ct);
                 if (product.ProductType == CatalogProductType.FreeDownload)
                 {
                     return RedirectToRoute(ApplicationHostPageRouteModelConvention.PortalFreeDownloadsEditRouteName);
@@ -58,7 +72,8 @@ namespace iD_Develops.Pages.Portal.Admin.Products
             }
             catch (DbUpdateException)
             {
-                TempData["StatusMessage"] = "Saving the product failed. Please restart the app so migrations can run, then try again.";
+                TempData["ProductCreationRetryId"] = creationRequestId.ToString();
+                TempData["StatusMessage"] = "Creating the product failed. Please choose a template and try again.";
                 return RedirectToPage();
             }
         }

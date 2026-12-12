@@ -422,6 +422,7 @@ builder.Services.AddScoped<SignupRegistryService>();
 builder.Services.AddScoped<IStripeWebhookService, StripeWebhookService>();
 builder.Services.AddHttpClient<ITurnstileService, TurnstileService>();
 builder.Services.AddScoped<ICatalogProductService, CatalogProductService>();
+builder.Services.AddScoped<CatalogProductCreationService>();
 builder.Services.AddScoped<ICreditConfigurationService, CreditConfigurationService>();
 builder.Services.AddScoped<ICatalogProductTemplateService, CatalogProductTemplateService>();
 builder.Services.AddScoped<CatalogProductFileStorageService>();

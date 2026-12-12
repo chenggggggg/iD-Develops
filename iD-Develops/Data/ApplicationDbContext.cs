@@ -1288,6 +1288,10 @@ namespace iD_Develops.Data
                 .IsUnique();
 
             modelBuilder.Entity<CatalogProduct>()
+                .HasIndex(p => p.CreationRequestKey)
+                .IsUnique();
+
+            modelBuilder.Entity<CatalogProduct>()
                 .Property(p => p.ProductType)
                 .HasConversion<string>();
 

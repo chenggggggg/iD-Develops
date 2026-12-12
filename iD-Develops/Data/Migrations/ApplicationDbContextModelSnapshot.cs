@@ -703,6 +703,10 @@ namespace iD_Develops.Data.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CreationRequestKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int?>("CreditConsumptionPolicyId")
                         .HasColumnType("integer");
 
@@ -857,6 +861,9 @@ namespace iD_Develops.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreationRequestKey")
+                        .IsUnique();
 
                     b.HasIndex("CreditConsumptionPolicyId");
 
