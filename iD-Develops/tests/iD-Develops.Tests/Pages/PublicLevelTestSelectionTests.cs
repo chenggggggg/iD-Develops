@@ -97,11 +97,26 @@ public sealed class PublicLevelTestSelectionTests
         }
     }
 
-    private static LevelTestIntroductionModel CreatePage(ApplicationDbContext db)
+    [Theory]
+    [InlineData(SiteMode.Full, LevelTestResultAccess.VerifiedAccount)]
+    [InlineData(SiteMode.Marketing, LevelTestResultAccess.EmailLink)]
+    public async Task StartingAnAnonymousAttemptPersistsItsModePolicy(SiteMode mode, LevelTestResultAccess expected)
+    {
+        using var factory = new SqliteTestDbFactory();
+        await using var db = factory.CreateDbContext();
+        await SeedAsync(db);
+        Assert.IsType<RedirectToPageResult>(await CreatePage(db, mode).OnPostCreateRecordAsync("a2"));
+        var record = await db.Records.SingleAsync();
+        Assert.Equal(expected, record.LevelTestResultAccess);
+        Assert.Null(record.UserId);
+        Assert.Empty(await db.Users.ToListAsync());
+    }
+
+    private static LevelTestIntroductionModel CreatePage(ApplicationDbContext db, SiteMode mode = SiteMode.Full)
     {
         var versions = new ExamVersionService(db);
         return new(new ExamService(db), versions, new RecordService(db, NullLogger<RecordService>.Instance,
-            Options.Create(new RecordLifecycleOptions()), versions, null!, null!), new Localizer());
+            Options.Create(new RecordLifecycleOptions()), versions, null!, null!), new Localizer(), new SiteAccessPolicy(Options.Create(new SiteAccessOptions { SiteMode = mode })));
     }
 
     private static async Task<List<Exam>> SeedAsync(ApplicationDbContext db)

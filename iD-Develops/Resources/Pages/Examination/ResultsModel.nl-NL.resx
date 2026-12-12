@@ -57,4 +57,12 @@
   <data name="CourseAdviceReady" xml:space="preserve"><value>Je zit zeker op {0}-niveau. Je kunt zonder problemen beginnen met de DIY-cursus {1}.</value></data>
   <data name="CourseAdvicePractice" xml:space="preserve"><value>Je kunt beginnen met de DIY-cursus {1}, maar je moet wel alle oefeningen maken.</value></data>
   <data name="CourseAdviceContact" xml:space="preserve"><value>Je zit onder {0}-niveau. Wil je toch de DIY-cursus {1} proberen? Neem dan eerst contact met ons op voor advies via</value></data>
+  <data name="ClaimTitle" xml:space="preserve"><value>Sla je resultaat op in je account</value></data>
+  <data name="AccountRequiredTitle" xml:space="preserve"><value>Je resultaat is beveiligd</value></data>
+  <data name="ClaimDescription" xml:space="preserve"><value>Sla dit resultaat op in het geverifieerde account waarmee je bent ingelogd. Daarna kun je je antwoorden bekijken vanuit je account.</value></data>
+  <data name="ConfirmEmailDescription" xml:space="preserve"><value>Bevestig het e-mailadres van je account en open deze resultaatlink opnieuw.</value></data>
+  <data name="AccountsUnavailableDescription" xml:space="preserve"><value>Voor dit resultaat is een geverifieerd account nodig. Accounttoegang is tijdelijk niet beschikbaar. Bewaar je e-maillink en probeer het opnieuw wanneer accounttoegang beschikbaar is.</value></data>
+  <data name="WrongAccountDescription" xml:space="preserve"><value>Log in met het geverifieerde e-mailadres dat deze resultaatlink heeft ontvangen. Het resultaat kan alleen in dat account worden opgeslagen.</value></data>
+  <data name="ClaimAction" xml:space="preserve"><value>Resultaat opslaan en bekijken</value></data>
+  <data name="SwitchAccountAction" xml:space="preserve"><value>Uitloggen om van account te wisselen</value></data>
 </root>

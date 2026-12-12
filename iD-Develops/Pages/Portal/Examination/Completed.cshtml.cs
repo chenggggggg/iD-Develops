@@ -11,8 +11,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Text;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
 
 namespace iD_Develops.Pages.Portal.Examination
@@ -20,8 +18,6 @@ namespace iD_Develops.Pages.Portal.Examination
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public class CompletedModel : PageModel
     {
-        private const string ClaimPurpose = "LevelTestResultClaim:v1";
-
         [BindProperty(SupportsGet = true)]
         public Guid RecordId { get; set; }
 
@@ -61,7 +57,6 @@ namespace iD_Develops.Pages.Portal.Examination
         private readonly IProspectService _prospectService;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IDataProtectionProvider _dataProtectionProvider;
-        private readonly IDataProtector _claimProtector;
         private readonly ITurnstileService _turnstileService;
         private readonly IApplicationUrlService _applicationUrls;
         private readonly IStringLocalizer<CompletedModel> _localizer;
@@ -93,7 +88,6 @@ namespace iD_Develops.Pages.Portal.Examination
             _prospectService = prospectService;
             _userManager = userManager;
             _dataProtectionProvider = dataProtectionProvider;
-            _claimProtector = dataProtectionProvider.CreateProtector(ClaimPurpose);
             _turnstileService = turnstileService;
             _applicationUrls = applicationUrls;
             _localizer = localizer;
@@ -246,42 +240,7 @@ namespace iD_Develops.Pages.Portal.Examination
             return RedirectToPage(new { recordId = RecordId });
         }
 
-        public async Task<IActionResult> OnGetClaimLevelTestResultAsync(Guid recordId, string token)
-        {
-            if (recordId == Guid.Empty || string.IsNullOrWhiteSpace(token))
-                return BadRequest();
-
-            (Guid TokenRecordId, string Email)? payload;
-            try
-            {
-                payload = UnprotectClaimToken(token);
-            }
-            catch
-            {
-                return BadRequest();
-            }
-
-            if (payload == null || payload.Value.TokenRecordId != recordId)
-                return BadRequest();
-
-            var record = await _dbContext.Records
-                .FirstOrDefaultAsync(r => r.Id == recordId && !r.IsDeleted);
-
-            if (record == null)
-                return NotFound();
-
-            var user = await _userManager.FindByEmailAsync(payload.Value.Email);
-            if (user == null || !user.EmailConfirmed)
-                return Challenge();
-
-            if (!string.IsNullOrWhiteSpace(record.UserId) && !string.Equals(record.UserId, user.Id, StringComparison.Ordinal))
-                return Forbid();
-
-            record.UserId = user.Id;
-            await _dbContext.SaveChangesAsync();
-
-            return Redirect(_applicationUrls.PortalUrl($"/exams/results/{recordId:D}"));
-        }
+        public Task<IActionResult> OnGetClaimLevelTestResultAsync(Guid recordId, string token) => Task.FromResult<IActionResult>(NotFound());
 
         private async Task<(bool Success, LevelTestEmailAction EmailAction, string SuccessMessage, string? ErrorMessage)> ResolveIdentityFlowAsync(Record record)
         {
@@ -291,7 +250,9 @@ namespace iD_Develops.Pages.Portal.Examination
                 if (signedInUser == null || string.IsNullOrWhiteSpace(signedInUser.Email))
                     return (false, LevelTestEmailAction.Empty, string.Empty, _localizer["AccountLoadError"]);
 
-                record.UserId = signedInUser.Id;
+                if (!signedInUser.EmailConfirmed || (!string.IsNullOrEmpty(record.UserId) && record.UserId != signedInUser.Id))
+                    return (false, LevelTestEmailAction.Empty, string.Empty, _localizer["AccountLoadError"]);
+                if (record.LevelTestResultAccess == LevelTestResultAccess.EmailLink) record.UserId = signedInUser.Id;
                 await _dbContext.SaveChangesAsync();
 
                 Name = signedInUser.FullName;
@@ -482,23 +443,6 @@ namespace iD_Develops.Pages.Portal.Examination
                 pageHandler: null,
                 values: new { culture = Request.RouteValues["culture"]?.ToString() ?? System.Globalization.CultureInfo.CurrentUICulture.Name.ToLowerInvariant(), recordId, token },
                 protocol: Request.Scheme) ?? string.Empty;
-        }
-
-        private string ProtectClaimToken(Guid recordId, string email)
-        {
-            var payload = $"{recordId:N}|{email.Trim().ToLowerInvariant()}";
-            return WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(_claimProtector.Protect(payload)));
-        }
-
-        private (Guid TokenRecordId, string Email)? UnprotectClaimToken(string token)
-        {
-            var protectedPayload = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token));
-            var payload = _claimProtector.Unprotect(protectedPayload);
-            var parts = payload.Split('|', 2, StringSplitOptions.TrimEntries);
-            if (parts.Length != 2 || !Guid.TryParseExact(parts[0], "N", out var recordId))
-                return null;
-
-            return (recordId, parts[1]);
         }
 
         private readonly record struct LevelTestEmailAction(string IntroText, string Url, string ButtonText)

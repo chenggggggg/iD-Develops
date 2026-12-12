@@ -7,6 +7,7 @@ namespace iD_Develops.Models
     {
         public Guid Id { get; set; } = Guid.NewGuid();
         public string? UserId { get; set; }
+        public LevelTestResultAccess LevelTestResultAccess { get; set; } = LevelTestResultAccess.EmailLink;
         public ApplicationUser User { get; set; }
         public int ExamId { get; set; }
         public Exam Exam { get; set; }

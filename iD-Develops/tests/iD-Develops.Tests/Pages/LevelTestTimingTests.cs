@@ -44,7 +44,7 @@ public sealed class LevelTestTimingTests
         var records = new RecordService(db, NullLogger<RecordService>.Instance,
             Options.Create(new RecordLifecycleOptions()), versions, null!, null!);
         var exams = new ExamService(db);
-        var page = new LevelTestIntroductionModel(exams, versions, records, new TestLocalizer());
+        var page = new LevelTestIntroductionModel(exams, versions, records, new TestLocalizer(), new SiteAccessPolicy(Options.Create(new SiteAccessOptions())));
         Assert.IsType<RedirectToPageResult>(await page.OnPostCreateRecordAsync());
         var original = await db.Records.AsNoTracking().SingleAsync();
 
@@ -132,7 +132,7 @@ public sealed class LevelTestTimingTests
     {
         using var factory = new SqliteTestDbFactory();
         await using var db = factory.CreateDbContext();
-        var page = new LevelTestIntroductionModel(new ExamService(db), new ExamVersionService(db), null!, new TestLocalizer());
+        var page = new LevelTestIntroductionModel(new ExamService(db), new ExamVersionService(db), null!, new TestLocalizer(), new SiteAccessPolicy(Options.Create(new SiteAccessOptions())));
         await page.OnGetAsync();
         Assert.False(page.IsLevelTestAvailable);
         Assert.False(page.HasTimeLimit);

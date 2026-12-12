@@ -29,9 +29,13 @@ public sealed class PublicLevelTestSelectionTests : DiagnosticPageTest
     public async Task BothChoicesStartTheirOwnExamAndEmailTheirOwnProtectedResults(string culture, int width)
     {
         await using var fixture = await SelectionFixture.CreateAsync();
+        var mode = await Context.APIRequest.GetAsync(LocalTestApplication.PublicBaseUrl + "/health/version");
+        var accountsEnabled = (await mode.JsonAsync())!.Value.GetProperty("siteMode").GetString() == "Full";
         await Page.SetViewportSizeAsync(width, width < 500 ? 844 : 1000);
         foreach (var level in new[] { "a1", "a2" })
         {
+            await Context.ClearCookiesAsync();
+            await using var account = accountsEnabled ? await CatalogBrowsingFixture.CreateAsync() : null;
             var exam = fixture.Exams.Single(exam => exam.PublicSlug == PublicLevelTests.SlugForLevel(level));
             await Page.GotoAsync($"{LocalTestApplication.PublicBaseUrl}/{culture}/level-test", new() { WaitUntil = WaitUntilState.DOMContentLoaded });
             await Expect(Page.Locator("[data-level-test-choice]")).ToHaveCountAsync(2);
@@ -52,6 +56,8 @@ public sealed class PublicLevelTestSelectionTests : DiagnosticPageTest
             {
                 var record = await db.Records.AsNoTracking().SingleAsync(record => record.Id == recordId);
                 Assert.Equal(exam.Id, record.ExamId);
+                Assert.Equal(accountsEnabled ? LevelTestResultAccess.VerifiedAccount : LevelTestResultAccess.EmailLink, record.LevelTestResultAccess);
+                Assert.Null(record.UserId);
                 Assert.Equal(TimeSpan.FromSeconds(exam.TimeLimitSeconds!.Value), record.EndDateTime - record.StartDateTime);
             }
             if (level == "a1")
@@ -64,7 +70,7 @@ public sealed class PublicLevelTestSelectionTests : DiagnosticPageTest
             await Page.Locator("#submitExam").ClickAsync();
             await Page.WaitForURLAsync($"**/examination/completed/{recordId}");
             await Expect(Page.Locator("[data-completed-test]")).ToHaveTextAsync(exam.Name);
-            var email = $"level-selection-{Guid.NewGuid():N}@example.test";
+            var email = account?.User.Email ?? $"level-selection-{Guid.NewGuid():N}@example.test";
             var directory = FileMailDirectory();
             try
             {
@@ -83,8 +89,21 @@ public sealed class PublicLevelTestSelectionTests : DiagnosticPageTest
                     await db.Exams.Where(item => item.Id == exam.Id).ExecuteUpdateAsync(update => update
                         .SetProperty(item => item.PublicSlug, (string?)null).SetProperty(item => item.PublishStatus, ExamPublishStatus.Archived));
                 await Page.GotoAsync(link, new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+                if (accountsEnabled)
+                {
+                    await Expect(Page.GetByLabel("E-mail")).ToBeVisibleAsync();
+                    await Expect(Page.Locator("[data-result-percentage]")).ToHaveCountAsync(0);
+                    await Page.GetByLabel("E-mail").FillAsync(email);
+                    await Page.GetByLabel("Password", new() { Exact = true }).FillAsync(account!.Password);
+                    await Page.GetByRole(AriaRole.Button, new() { Name = "Log in", Exact = true }).ClickAsync();
+                    await Expect(Page.Locator("[data-result-account-gate]")).ToBeVisibleAsync();
+                    await Expect(Page.Locator("[data-result-percentage]")).ToHaveCountAsync(0);
+                    await Page.GetByRole(AriaRole.Button, new() { Name = "Save and view my result", Exact = true }).ClickAsync();
+                    await using var claimed = LocalTestApplication.CreateDbContext();
+                    Assert.Equal(account.User.Id, await claimed.Records.Where(item => item.Id == recordId).Select(item => item.UserId).SingleAsync());
+                }
                 await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = exam.Name, Exact = true })).ToBeVisibleAsync();
-                await Expect(Page.GetByText($"{level.ToUpperInvariant()} {(culture == "nl-nl" ? "advies" : "guidance")}", new() { Exact = true })).ToBeVisibleAsync();
+                await Expect(Page.GetByText($"{level.ToUpperInvariant()} {(!accountsEnabled && culture == "nl-nl" ? "advies" : "guidance")}", new() { Exact = true })).ToBeVisibleAsync();
                 await Expect(Page.GetByText($"{level} completion", new() { Exact = true })).ToBeVisibleAsync();
                 Assert.True(await Page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= innerWidth"));
             }
@@ -93,6 +112,7 @@ public sealed class PublicLevelTestSelectionTests : DiagnosticPageTest
                 FileMailTestStore.DeleteMatching(directory, $"To: {email}");
                 await using var cleanup = LocalTestApplication.CreateDbContext();
                 await cleanup.Prospects.Where(prospect => prospect.Email == email).ExecuteDeleteAsync();
+                await cleanup.Records.Where(item => item.Id == recordId).ExecuteUpdateAsync(update => update.SetProperty(item => item.UserId, (string?)null));
             }
         }
     }
