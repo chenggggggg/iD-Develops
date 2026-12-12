@@ -1284,7 +1284,13 @@ available. Original local settings were restored and the existing watcher is in 
 
 **Estimated size: Small-Medium.** Focused follow-up to completed B08; reuse its existing
 button and Portal content-panel progress conventions.
-Status: saved, 2026-11-22. Deferred at the user's request; do not implement with B34.
+Status: implemented locally on `fix/product-loading-feedback`, 2026-12-12, after the user resumed this previously deferred item.
+Reuses B08 grouped submit feedback and Portal navigation progress. Product creation is
+protected by a staff-scoped request key and an additive nullable unique-index migration.
+Local build, 799 unit tests, 25 isolated browser regressions, and 80 deployment-policy
+checks passed. Application-backed Full/Marketing coverage is added to CI; the local
+application/watcher is stopped. Commit/push and merging after successful CI were authorized
+on 2026-12-12; the application-backed checks must pass before merge.
 
 Reported on Portal > Products (`/products`): Create product and opening a selected
 product give no visible loading feedback. Repeated clicks created eight products while

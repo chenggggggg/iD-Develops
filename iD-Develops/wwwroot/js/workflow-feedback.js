@@ -8,6 +8,7 @@
     const content = document.querySelector("[data-portal-page-content]");
     const portalOrigin = progress.dataset.portalUrl ? new URL(progress.dataset.portalUrl, location.href).origin : null;
     const pendingForms = new Map();
+    const pendingGroups = new Map();
     const scheduled = new Set();
     let navigation = null;
 
@@ -45,6 +46,7 @@
         if (state.button) restoreAttribute(state.button, "aria-busy", state.buttonBusy);
         state.spinner?.remove();
         pendingForms.delete(form);
+        if (state.group) pendingGroups.delete(state.group);
     }
 
     function reset() {
@@ -92,7 +94,7 @@
         content.inert = true;
         content.hidden = true;
         panel.hidden = false;
-        const destination = (anchor.getAttribute("aria-label") || anchor.textContent).trim().replace(/\s+/g, " ").slice(0, 100);
+        const destination = (anchor.dataset.navigationLabel || anchor.getAttribute("aria-label") || anchor.textContent).trim().replace(/\s+/g, " ").slice(0, 100);
         label.textContent = destination
             ? progress.dataset.loadingDestination.replace("{0}", destination)
             : progress.dataset.loadingLabel;
@@ -103,7 +105,8 @@
     });
 
     document.addEventListener("submit", event => {
-        if (pendingForms.has(event.target)) event.preventDefault();
+        const group = event.target.closest?.("[data-submit-feedback-group]");
+        if (pendingForms.has(event.target) || (group && pendingGroups.has(group))) event.preventDefault();
     }, true);
 
     window.addEventListener("submit", event => {
@@ -113,14 +116,16 @@
         const target = event.submitter?.formTarget || form.target;
         if (target && target.toLowerCase() !== "_self") return;
         window.addEventListener("beforeunload", beforeUnload);
-        const controls = Array.from(form.querySelectorAll("button, input[type=submit], input[type=image], input[type=reset]"))
+        const group = form.closest("[data-submit-feedback-group]");
+        const controls = Array.from((group || form).querySelectorAll("button, input[type=submit], input[type=image], input[type=reset]"))
             .map(element => ({ element, disabled: element.disabled }));
         const button = event.submitter || form.querySelector("button[type=submit], input[type=submit]");
         const visuals = Array.from(button?.querySelectorAll("[data-submit-idle], [data-submit-pending]") || [])
             .map(element => ({ element, hidden: element.hidden }));
-        const state = { controls, visuals, button, buttonBusy: button?.getAttribute("aria-busy") ?? null,
+        const state = { group, controls, visuals, button, buttonBusy: button?.getAttribute("aria-busy") ?? null,
             busy: form.getAttribute("aria-busy"), disable: () => controls.forEach(control => { control.element.disabled = true; }) };
         pendingForms.set(form, state);
+        if (group) pendingGroups.set(group, form);
         form.setAttribute("aria-busy", "true");
         button?.setAttribute("aria-busy", "true");
         visuals.forEach(visual => { visual.element.hidden = visual.element.hasAttribute("data-submit-idle"); });

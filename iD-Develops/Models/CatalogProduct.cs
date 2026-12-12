@@ -10,6 +10,9 @@ namespace iD_Develops.Models
     {
         public int Id { get; set; }
 
+        [MaxLength(64)]
+        public string? CreationRequestKey { get; set; }
+
         [Required]
         [MaxLength(200)]
         public string Name { get; set; } = string.Empty;

@@ -64,6 +64,16 @@ function initializeProductAdminList() {
     activateTab(selectedTab, false);
 }
 
+// Returning from the editor starts a new creation intention, not a replay of
+// the completed POST. Native retries of the POST retain their original request ID.
+window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    const inputs = document.querySelectorAll("[data-product-creation-request]");
+    if (!inputs.length) return;
+    const requestId = crypto.randomUUID();
+    inputs.forEach(input => { input.value = requestId; });
+});
+
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initializeProductAdminList, { once: true });
 } else {

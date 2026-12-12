@@ -10,4 +10,11 @@
      class="sr-only">
     <span data-navigation-progress-label>@localizer["Loading"]</span>
 </div>
-<script src="~/js/workflow-feedback.js" asp-append-version="true"></script>
+@if (ViewData["PortalWorkflowFeedback"] is true)
+{
+    <script src="~/js/workflow-feedback.js" asp-append-version="true" data-cookieconsent="ignore"></script>
+}
+else
+{
+    <script src="~/js/workflow-feedback.js" asp-append-version="true"></script>
+}

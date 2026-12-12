@@ -47,13 +47,13 @@
                         <div class="product-list-actions">
                             @if (product.ProductType == CatalogProductType.FreeDownload)
                             {
-                                <a class="portal-btn portal-btn-outline portal-btn-sm" asp-route="PortalFreeDownloadsEdit">
+                                <a class="portal-btn portal-btn-outline portal-btn-sm" asp-route="PortalFreeDownloadsEdit" data-navigation-label="@productName">
                                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>Edit
                                 </a>
                             }
                             else
                             {
-                                <a class="portal-btn portal-btn-outline portal-btn-sm" asp-route="PortalProductEdit" asp-route-slug="@product.Slug">
+                                <a class="portal-btn portal-btn-outline portal-btn-sm" asp-route="PortalProductEdit" asp-route-slug="@product.Slug" data-navigation-label="@productName">
                                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>Edit
                                 </a>
                             }
